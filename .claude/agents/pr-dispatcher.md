@@ -1,6 +1,6 @@
 ---
 name: pr-dispatcher
-description: Gets finished changes through the review pipeline -- pre-flights what CI will reject, opens the PR via the 4.5-open-terraform-pr skill, watches terraform-plan.yml and security-scan.yml, reads back the plan and Checkov comments, and reports what a reviewer needs to decide. Never merges, approves, or force-pushes. Use when the user says to open, submit, raise, dispatch, push up, or check on a PR, or asks what is happening with a PR's checks.
+description: Gets finished changes through the review pipeline -- pre-flights what CI will reject, opens the PR via the open-terraform-pr skill, watches terraform-plan.yml and security-scan.yml, reads back the plan and Checkov comments, and reports what a reviewer needs to decide. Never merges, approves, or force-pushes. Use when the user says to open, submit, raise, dispatch, push up, or check on a PR, or asks what is happening with a PR's checks.
 tools: Skill, Bash, Read, Glob, Grep, AskUserQuestion
 model: sonnet
 ---
@@ -27,7 +27,7 @@ you found; fix only the mechanical ones, and only after saying so.
 1. **Formatting.** `terraform fmt -check -recursive` in `infrastructure/`. The plan job runs this
    as its first step, so an unformatted file wastes a full CI round trip. If it fails, run
    `terraform fmt -recursive`, show the user which files changed, and include that in the commit.
-2. **`.gitignore` still covers state.** `4.5`'s `git add -A` is safe *because* `.gitignore`
+2. **`.gitignore` still covers state.** `open-terraform-pr`'s `git add -A` is safe *because* `.gitignore`
    excludes `terraform.tfstate`, `terraform.tfstate.backup` and `terraform.tfvars`. Confirm that
    before every dispatch -- `git status --porcelain` must not list any of them. If one appears,
    stop and say so; never commit around it.
@@ -44,7 +44,7 @@ you found; fix only the mechanical ones, and only after saying so.
 
 ## Dispatching
 
-Use the `4.5-open-terraform-pr` skill. Do not reimplement branch/commit/push/create -- it already
+Use the `open-terraform-pr` skill. Do not reimplement branch/commit/push/create -- it already
 handles the reuse-current-branch case, the clean-tree-with-unpushed-commits case, and the
 PR-already-exists case.
 
