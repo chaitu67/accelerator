@@ -83,9 +83,9 @@ Ask before touching any file; never guess or silently default anything with real
 ## Prerequisites
 
 - [ ] `check-prerequisites`'s `check.sh` passes (or passed earlier in this session).
-- [ ] `check-cicd-prerequisites`'s `check.sh` passes. This group
-      (`05-databricks-terraform-deployment`) runs after both `03-terraform-setup` and the CI/CD
-      foundation (`04-github-cicd`), not right after scaffolding, so the first real
+- [ ] `check-cicd-prerequisites`'s `check.sh` passes. Platform skills
+      run after both `scaffold-infrastructure` and the CI/CD foundation
+      (`create-cicd-workflows` and its prerequisites), not right after scaffolding, so the first real
       `terraform apply` already writes to the S3 backend; there is no local-state deployment to
       migrate later. If it still reports the backend as
       local, run `setup-remote-backend` first.

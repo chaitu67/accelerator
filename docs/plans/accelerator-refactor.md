@@ -165,7 +165,7 @@ Recorded by the migration agents; none were changed in step 1.
 - **setup-local-env tool lists.** Some messages list Terraform/AWS/Databricks CLI but omit `gh`,
   which the script does install.
 - **clone-sibling-repos remote match.** "Same remote" is undefined for https vs ssh URL forms.
-- **Bug: `setup-secrets.sh` region lookup** (configure-github-oidc). Under `set -euo pipefail`,
+- **FIXED (fix/script-correctness). Bug: `setup-secrets.sh` region lookup** (configure-github-oidc). Under `set -euo pipefail`,
   line 40's `grep ... backend.tf | head | cut` has no `|| true`; a `backend.tf` without a
   `region =` line aborts the script before the `terraform.tfvars` / `us-east-1` fallbacks.
   `setup-oidc.sh` guards the same grep. One-line fix, own PR.
@@ -175,7 +175,7 @@ Recorded by the migration agents; none were changed in step 1.
 - **Branch protection.** The old open-terraform-pr text implied branch protection is configured
   by the CI/CD skills; nothing configures it. Only the `production` environment gate is
   scaffolded. Decide whether a skill should set branch protection.
-- **Logic conflict: discover-line-of-business vs deploy-line-of-business.** The discover skill
+- **FIXED (fix/script-correctness): logic conflict: discover-line-of-business vs deploy-line-of-business.** The discover skill
   refuses a tier whose tfvars entry still has `host = null`, but after a unit's workspace PR the
   host is always `null` until the first catalog PR, which is exactly what the deploy skill sets.
   Read literally, the first catalog for every unit is blocked. The intended check is probably
@@ -204,7 +204,7 @@ Recorded by the migration agents; none were changed in step 1.
 
 ## Findings from step 2
 
-- **Shellcheck warnings (14), not gated.** CI gates on error level only. SC2337 (`grep -q` in a
+- **FIXED (fix/script-correctness): shellcheck warnings (14); CI now gates at warning level.** SC2337 (`grep -q` in a
   pipe under `pipefail` can report a false negative) in authenticate-aws `authenticate.sh` 49-50,
   check-cicd-prerequisites `check.sh` 42/123/131/133/135, configure-github-oidc
   `setup-databricks-federation.sh` 158. SC2164 (`cd` without `|| exit`) in the four platform

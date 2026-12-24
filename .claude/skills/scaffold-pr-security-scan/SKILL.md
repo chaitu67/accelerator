@@ -174,7 +174,7 @@ is missing, fix the cause and rerun Step 2.
   file-read pattern over the env-var pattern whenever the wrapped tool can write its output to a
   file (not every tool can, e.g. `terraform plan` cannot easily be redirected in the same
   invocation that also saves a plan file).
-- This skill sits in `00-shared`: it has no dependency on cloning, local tooling, Terraform
+- This is a governance-layer skill: it has no dependency on cloning, local tooling, Terraform
   scaffolding, CI/CD setup or a deployed workspace (`01`–`05`), so it works standalone in any repo.
 
 ## References

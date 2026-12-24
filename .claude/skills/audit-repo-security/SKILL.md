@@ -196,7 +196,7 @@ interval and target repo(s) explicitly before creating one.
 
 ## Known issues
 
-- This skill sits in `00-shared`: no dependency on cloning, local tooling, Terraform scaffolding,
+- This is a governance-layer skill: no dependency on cloning, local tooling, Terraform scaffolding,
   CI/CD setup or a deployed workspace (`01`–`05`).
 - Relation to `scaffold-pr-security-scan`: that skill scaffolds CI that runs
   Checkov on every PR diff and gates on a curated critical-check list; this one audits the whole

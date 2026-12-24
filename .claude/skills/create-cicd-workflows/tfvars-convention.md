@@ -17,8 +17,8 @@ secret), put it in a **committed** `*.auto.tfvars` or `*.auto.tfvars.json` file 
 file from its working directory automatically — locally **and** in CI, since CI checks out the
 whole repo — with zero `TF_VAR_*`, zero `gh variable set`, and zero workflow YAML edits, no
 matter how many such variables or deployment instances (e.g. workspaces) are added later. See
-`create-workspace`'s `account.auto.tfvars` / `workspaces.auto.tfvars` (in the
-`05-databricks-terraform-deployment` group) for the pattern in practice.
+`create-workspace`'s `account.auto.tfvars` / `workspaces.auto.tfvars` (platform
+layer) for the pattern in practice.
 
 Reserve actual `TF_VAR_*`/repo-variable wiring in these workflow files for genuinely
 cross-cutting **CI identity plumbing** — `databricks_host`, `databricks_auth_type`,
