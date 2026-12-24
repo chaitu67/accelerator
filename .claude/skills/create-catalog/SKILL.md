@@ -104,8 +104,8 @@ Same standing pattern as `create-workspace` (reusable module + `for_each` + comm
 `create-workspace`'s resources use the `databricks.mws` aliased provider (operations against
 `accounts.cloud.databricks.com`). Catalogs, schemas, storage credentials, and external locations
 use the plain **default** `databricks` provider in `providers.tf` (configured by
-`databricks_host`/`databricks_profile` locally, or `TF_VAR_databricks_host` / the `DATABRICKS_HOST`
-repo variable in CI), because Unity Catalog's REST API operates against one workspace. So
+`databricks_host`/`databricks_profile` locally; in CI the workflows pass the `DATABRICKS_HOST`
+repo variable as `TF_VAR_databricks_host`), because Unity Catalog's REST API operates against one workspace. So
 `modules/catalog` needs no `configuration_aliases` in its `versions.tf`, and the root `catalogs.tf`
 module call needs no `providers = {}` block.
 

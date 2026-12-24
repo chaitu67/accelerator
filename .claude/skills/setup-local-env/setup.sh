@@ -24,7 +24,7 @@ echo
 echo "== CLI tools (Homebrew) =="
 if ! command -v brew >/dev/null 2>&1; then
   cat <<'EOF'
-Homebrew not found. This step installs Terraform, AWS CLI, and the Databricks CLI
+Homebrew not found. This step installs Terraform, the AWS CLI, the Databricks CLI, and the GitHub CLI (gh)
 via `brew`, and installing Homebrew itself needs sudo, so it isn't done automatically here.
 
 Install it yourself first:

@@ -155,22 +155,22 @@ skill name outside `docs/plans/` and the rename map.
 
 Recorded by the migration agents; none were changed in step 1.
 
-- **Stale names in scripts.** User-facing messages and comments in bundled scripts still use old
+- **FIXED (step 2 and fix/script-correctness): stale names in scripts.** User-facing messages and comments in bundled scripts still use old
   skill names (`init.sh`, `check.sh`, `authenticate.sh`, `scaffold.sh`, `scan.sh`, generated
   `variables.tf` descriptions). Fix in step 2 alongside the path moves.
-- **check-prerequisites vs authenticate-aws profile resolution.** `check.sh` check 4 uses the
+- **FIXED (fix/skill-wording): check-prerequisites vs authenticate-aws profile resolution.** `check.sh` now uses the same order. `check.sh` check 4 uses the
   ambient AWS profile; `authenticate-aws` resolves `$AWS_PROFILE` → `aws_profile` in
   `terraform.tfvars` → `default`. They can disagree when tfvars names a non-default profile.
-- **check-prerequisites tfvars.** A missing `terraform.tfvars` is only `[WARN]` in `check.sh`,
+- **FIXED (fix/skill-wording): check-prerequisites tfvars.** Kept as `[WARN]` (every value has a default; CI never reads it); the skill now says so. A missing `terraform.tfvars` is only `[WARN]` in `check.sh`,
   though the skill historically called it required.
-- **setup-local-env tool lists.** Some messages list Terraform/AWS/Databricks CLI but omit `gh`,
+- **FIXED (fix/skill-wording): setup-local-env tool lists.** Some messages list Terraform/AWS/Databricks CLI but omit `gh`,
   which the script does install.
-- **clone-sibling-repos remote match.** "Same remote" is undefined for https vs ssh URL forms.
+- **FIXED (fix/skill-wording): clone-sibling-repos remote match.** Defined: host/owner/repo, case-insensitive, scheme and `.git` ignored. "Same remote" is undefined for https vs ssh URL forms.
 - **FIXED (fix/script-correctness). Bug: `setup-secrets.sh` region lookup** (configure-github-oidc). Under `set -euo pipefail`,
   line 40's `grep ... backend.tf | head | cut` has no `|| true`; a `backend.tf` without a
   `region =` line aborts the script before the `terraform.tfvars` / `us-east-1` fallbacks.
   `setup-oidc.sh` guards the same grep. One-line fix, own PR.
-- **check-cicd-prerequisites credential wording** was wrong in the old doc (client ID is a repo
+- **RESOLVED in step 1: check-cicd-prerequisites credential wording** was wrong in the old doc (client ID is a repo
   variable, not a secret; federated needs no secret). The new skill documents what `check.sh`
   does.
 - **RESOLVED 2026-12-24: branch protection.** Both repos already had manual protection on `main`
@@ -184,9 +184,9 @@ Recorded by the migration agents; none were changed in step 1.
   host is always `null` until the first catalog PR, which is exactly what the deploy skill sets.
   Read literally, the first catalog for every unit is blocked. The intended check is probably
   "workspace merged, applied and `RUNNING`". Needs a decision and a wording fix.
-- **deploy-business-unit DR entry** says "same as map-org-pattern Phase 2 would", but that skill
+- **FIXED (fix/skill-wording): deploy-business-unit DR entry** says "same as map-org-pattern Phase 2 would", but that skill
   writes docs, not tfvars; the tfvars analogue is in deploy-organization / build-pattern-module.
-- **Workspace display names.** deploy-business-unit / deploy-environment-tier use
+- **FIXED (fix/skill-wording): workspace display names.** Skills now use `<org>_<bu_key>_<env>`; DR standbys `<org>_<bu_key>_<env>_dr` (extension of the standard, to confirm and add to naming-conventions.md). deploy-business-unit / deploy-environment-tier use
   `<bu_key>-<env>` display names (e.g. `flightops-dev`); the 01-pattern workspace naming standard
   is now `<org>_<bu>_<env>`. Check which is current.
 - **Example org names.** 07–09 keep the original examples `meridian-financial`, `flightops`,
@@ -199,14 +199,14 @@ Recorded by the migration agents; none were changed in step 1.
   would not enforce prod group names). create-workspace's `implement.sh` has no `admin_emails`
   field, which the live repo and manage-catalog-access rely on. Fold into the heredoc →
   templates work.
-- **Stale script messages in 05.** `deploy.sh`/`implement.sh` print "see SKILL.md Phase 1",
+- **FIXED (step 2): stale script messages in 05.** `deploy.sh`/`implement.sh` print "see SKILL.md Phase 1",
   "run 5.1-create-workspace's Phase 1 first", and old skill names; skills now have Steps.
-- **CI host variable.** Old create-catalog named both `TF_VAR_databricks_host` and the
+- **FIXED (fix/skill-wording): CI host variable.** Workflows map the `DATABRICKS_HOST` repo variable to `TF_VAR_databricks_host`; create-catalog says so. Old create-catalog named both `TF_VAR_databricks_host` and the
   `DATABRICKS_HOST` repo variable; confirm which the workflows use.
 - **Local apply tightened (deliberate).** Platform skills used to present local `deploy.sh apply`
   as an equal option; they now default to PR/CI, keep local `plan` for fast review, and allow
   local `apply` only on an explicit override, per the repo's never-apply-locally rule.
-- **00-shared README** describes severity gating and dependency scanning that the Checkov switch
+- **FIXED (fix/skill-wording): 00-shared README** (now docs/architecture/phases/shared.md) describes severity gating and dependency scanning that the Checkov switch
   removed (moot once the README is deleted in step 2).
 
 ## Findings from step 2

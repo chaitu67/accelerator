@@ -92,8 +92,8 @@ brand new. Do not hand-edit the generated `pattern<NN>_units_<unit_key>.tf`.
 
 Add this unit_key's entry to `pattern<NN>_units.auto.tfvars`:
 
-- `workspace = {...}` from the unit's `databricks-mapping.md` row: `display_name` (`<bu_key>-<env>`,
-  e.g. `flightops-dev`), `aws_region` (from `org-structure.yaml`'s `environment_regions[<env>]` or
+- `workspace = {...}` from the unit's `databricks-mapping.md` row: `display_name` (`<org>_<bu_key>_<env>`
+  per `databricks/docs/naming-conventions.md`, e.g. `<org>_flightops_dev`), `aws_region` (from `org-structure.yaml`'s `environment_regions[<env>]` or
   the unit's own `region_overrides[<env>]`), `root_bucket`, `admin_emails`, and any other field the
   pattern's module schema calls for.
 - `host = null` — nothing references it yet since `catalogs` is empty; never fabricate a placeholder URL.
@@ -101,8 +101,8 @@ Add this unit_key's entry to `pattern<NN>_units.auto.tfvars`:
   split). Its one domain-only catalog comes later via `deploy-line-of-business`.
 
 If `org-structure.yaml`'s `dr` block covers this tier, also add its workspace-only DR-standby entry
-(`<bu_key>_<env>_dr`, `aws_region = dr.region`, `catalogs = {}` permanently), as `map-org-pattern`
-Step 2 would for a whole-org rollout.
+(unit_key `<bu_key>_<env>_dr`, `display_name` `<org>_<bu_key>_<env>_dr`, `aws_region = dr.region`,
+`catalogs = {}` permanently), the DR shape `map-org-pattern` defines (Step 2) for a whole-org rollout.
 
 ### Step 4: Submit the PR
 

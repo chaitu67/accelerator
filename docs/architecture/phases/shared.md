@@ -9,10 +9,10 @@ life, or be dropped into a completely different project unchanged.
 
 ## Skills in this phase
 
-- `scaffold-pr-security-scan` — scaffolds a GitHub Actions workflow that runs a security scan
-  (secrets, IaC misconfiguration, dependency vulnerabilities) on every pull request, in any repo,
-  regardless of what changed. Posts results as a PR comment; fails the check only on
-  CRITICAL/HIGH severity findings.
+- `scaffold-pr-security-scan` — scaffolds a Checkov-based GitHub Actions workflow that scans for
+  hardcoded secrets and IaC misconfiguration on every pull request, in any repo, regardless of
+  what changed. Posts results as a PR comment; fails the check only on a curated list of critical
+  check IDs (free Checkov has no severity data and no dependency scanning).
 - `audit-repo-security` — runs an on-demand or scheduled deep security audit of a whole target
   repo (GitHub platform settings, secrets, IaC, Actions hygiene, cloud hardening where
   applicable) and scores it 0-100 against a fixed severity-weighted rubric. Complements `scaffold-pr-security-scan`
