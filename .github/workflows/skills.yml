@@ -2,15 +2,9 @@
 name: skills
 
 on:
+  # Every PR, no path filter: these are required status checks on main, and a required check
+  # that never starts blocks the PR. Both jobs take seconds.
   pull_request:
-    paths:
-      - ".claude/**"
-      - "scripts/**"
-      - "templates/**"
-      - "registry/**"
-      - "docs/skill-standard.md"
-      - "README.md"
-      - ".github/workflows/skills.yml"
   push:
     branches: [main]
   schedule:
