@@ -63,13 +63,21 @@ fi
 
 echo
 echo "== 4. AWS credentials =="
+# Same resolution as authenticate-aws: $AWS_PROFILE, else aws_profile in terraform.tfvars (what
+# Terraform's AWS provider uses), else default. Checking the ambient profile instead could pass
+# while Terraform fails.
+AWS_PROFILE_NAME="${AWS_PROFILE:-}"
+if [ -z "$AWS_PROFILE_NAME" ] && [ -f "$INFRA_DIR/terraform.tfvars" ]; then
+  AWS_PROFILE_NAME="$(grep -E '^aws_profile' "$INFRA_DIR/terraform.tfvars" 2>/dev/null | sed -E 's/^aws_profile[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/')"
+fi
+[ -z "$AWS_PROFILE_NAME" ] && AWS_PROFILE_NAME="default"
 if command -v aws >/dev/null 2>&1; then
-  if IDENTITY="$(aws sts get-caller-identity --output json 2>/dev/null)"; then
+  if IDENTITY="$(aws sts get-caller-identity --profile "$AWS_PROFILE_NAME" --output json 2>/dev/null)"; then
     ACCOUNT="$(echo "$IDENTITY" | grep -oE '"Account": *"[0-9]+"' | grep -oE '[0-9]+')"
     ARN="$(echo "$IDENTITY" | grep -oE '"Arn": *"[^"]+"' | cut -d'"' -f4)"
-    ok "authenticated as $ARN (account $ACCOUNT)"
+    ok "authenticated as $ARN (account $ACCOUNT, profile $AWS_PROFILE_NAME)"
   else
-    bad "'aws sts get-caller-identity' failed -> run the authenticate-aws skill"
+    bad "'aws sts get-caller-identity --profile $AWS_PROFILE_NAME' failed -> run the authenticate-aws skill"
   fi
 else
   warn "aws CLI not installed, skipping credential check (see CLI tools above)"

@@ -80,11 +80,15 @@ anything required is missing. It checks, in order:
 2. **`infrastructure/` Terraform scaffold** exists inside it.
 3. **CLI tools** on `PATH`: `terraform`, `aws`, `databricks` — plus that the installed Terraform
    version satisfies the `required_version` constraint in `versions.tf` (`>= 1.5.0` as scaffolded).
-4. **AWS credentials** — `aws sts get-caller-identity` succeeds; reports the authenticated
-   account/ARN.
+4. **AWS credentials** — `aws sts get-caller-identity` succeeds for the profile Terraform will use:
+   `$AWS_PROFILE`, else `aws_profile` in `terraform.tfvars`, else `default` (the same order as
+   `authenticate-aws`); reports the account, ARN and profile.
 5. **Databricks credentials** — `databricks current-user me` succeeds (falls back to checking for
    host/token material if the CLI itself is not installed yet).
-6. **`terraform.tfvars`** present (copied from `terraform.tfvars.example` and filled in).
+6. **`terraform.tfvars`** present — a `[WARN]`, not `[MISSING]`: every variable it sets has a
+   default or a fallback (`aws_region` defaults to `us-east-1`, profiles to the ambient ones), and
+   CI never reads it. Copy it from `terraform.tfvars.example` when the defaults are wrong for this
+   machine.
 
 ### Step 2: Hand off each gap to its fix
 
