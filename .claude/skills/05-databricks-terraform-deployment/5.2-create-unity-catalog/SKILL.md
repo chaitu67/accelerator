@@ -1,195 +1,269 @@
 ---
-name: 5.2-create-unity-catalog
-description: Create Unity Catalog catalogs (with schemas) backed by external S3 storage, via a shared modules/catalog Terraform module instantiated per-catalog from a committed catalogs.auto.tfvars map -- gathers details, scaffolds the module (once), then deploys (plan, review, apply). Adding a second (or Nth) catalog never requires touching CI workflow files or GitHub repo variables -- only this one committed tfvars file changes. Use when the user asks to create a Unity Catalog catalog, schema, or external storage location via Terraform.
+name: create-catalog
+description: Creates Unity Catalog catalogs with schemas, each backed by its own external S3 storage, through Terraform with a reviewed plan before any apply. Use when the user asks to create a catalog, schema, or external storage location, including a second or later catalog. Not for volumes (use create-volume) or group access (use manage-catalog-access).
+metadata:
+  layer: platform
+  kind: capability
+  risk: writes-infra
+  requires: [check-prerequisites, check-cicd-prerequisites, create-workspace]
 ---
 
-# Create Unity Catalog (databricks repo)
+# Create a Unity Catalog catalog
 
-Second skill in the `05-databricks-terraform-deployment` group, alongside
-[5.1-create-workspace](../5.1-create-workspace/SKILL.md) — see [../README.md](../README.md).
-Same standing pattern (reusable module + `for_each` + committed `*.auto.tfvars`, no CI edits per
-instance), applied to Unity Catalog catalogs instead of workspaces.
+## Goal
 
-**Scope**: creates catalogs (each with its own dedicated S3 bucket, IAM role, storage
-credential, and external location) and their schemas. Does **not** create or assign a Unity
-Catalog metastore — most Databricks accounts already have one auto-provisioned and
-auto-assigned per region (confirm with `databricks account metastores list --profile ACCOUNT`
-and `databricks metastores current`); if this account genuinely has none, that's a distinct,
-one-time account-level setup this skill doesn't cover.
+Create catalogs (each with its own dedicated S3 bucket, IAM role, storage credential, and external
+location) and their schemas in the sibling `databricks` repo's Terraform project. It does **not**
+create or assign a Unity Catalog metastore, create volumes, or grant access.
 
-## Key difference from `5.1-create-workspace`: workspace-scoped, not account-scoped
+## When to use
 
-`5.1`'s resources (the workspace itself, its cross-account IAM role) are **account**-scoped —
-they use the `databricks.mws` aliased provider, because creating a workspace is an operation
-against `accounts.cloud.databricks.com`. Catalogs, schemas, storage credentials, and external
-locations are **workspace**-scoped — they use the plain **default** `databricks` provider in
-`providers.tf` (the one already configured via `databricks_host`/`databricks_profile` locally,
-or `TF_VAR_databricks_host` in CI), because Unity Catalog's REST API operates against one
-specific workspace. Concretely:
+### Use when
 
-- `modules/catalog` needs no `configuration_aliases` in its `versions.tf` and the root
-  `catalogs.tf` module call needs no `providers = {}` block — simpler than `modules/workspace`
-  on both counts.
-- **Catalogs land in whichever workspace the default `databricks` provider currently targets.**
-  This is a real, easy-to-miss gotcha: if `providers.tf`'s default connection points at a
-  different workspace than the one you intend, catalogs get created there instead, silently.
-  Always confirm `databricks_host`/`databricks_profile` (local) or the `DATABRICKS_HOST` repo
-  variable (CI) before running this — see "Before starting."
-- `deploy.sh` only needs ordinary workspace-level Databricks auth (`3.2.2-authenticate-databricks`)
-  — no account-admin OAuth login dance like `5.1`'s deploy.sh, since nothing here is an
-  account-level operation.
+- The user asks to create a Unity Catalog catalog, schema, or external storage location via
+  Terraform.
+- Another catalog is needed, or schemas are added to an existing catalog's entry.
 
-## Before starting
+### Do not use when
 
-- Run `3.2-check-prerequisites` and `4.1-check-cicd-prerequisites` (or confirm both already
-  passed).
-- Confirm `account.auto.tfvars` exists (from `5.1-create-workspace`'s Phase 1) —
-  `databricks_account_id` is shared and reused from there, not re-gathered here.
-- Confirm at least one workspace exists and is `RUNNING` (via `5.1-create-workspace` or
-  otherwise) — Unity Catalog needs a live workspace to attach to. Which one is asked explicitly
-  in Phase 1, not assumed here.
+- The user wants a volume — use `create-volume`.
+- The user wants groups or grants on a catalog — use `manage-catalog-access`.
+- No workspace exists yet — use `create-workspace`.
+- The account has no metastore — a distinct, one-time account-level setup this skill does not
+  cover.
 
-## Phase 1: Gather details
+## Inputs
 
-Ask the user for these before touching any file:
+### From the user
 
-- **Which workspace this catalog should attach to.** List the slugs currently in
-  `databricks/infrastructure/workspaces.auto.tfvars` and ask the user to pick one via
-  `AskUserQuestion` if there's more than one; if there's exactly one, confirm it rather than
-  silently assuming. **This is a hard architectural constraint, not a formality**: Unity Catalog
-  resources use the single default `databricks` provider (see "Key difference" above), so *every*
-  catalog managed by this project currently shares whatever one workspace that provider targets
-  — there is no per-catalog workspace selection at the Terraform level yet. Concretely:
-  - Check the picked workspace's real URL: `terraform output workspace_urls` (once it's been
-    applied at least once) or the Account Console.
-  - Check what the default provider is *currently* pointed at: locally,
-    `databricks auth describe --profile <databricks_profile from terraform.tfvars>`; in CI, the
-    `DATABRICKS_HOST` repo variable.
-  - **If those don't match, stop and ask the user how to proceed** — don't silently continue
-    with a mismatched target, since the catalog would then land in the wrong workspace. Options:
-    repoint the provider now (new/updated local `databricks auth login --profile <name>` +
-    `databricks_profile` in `terraform.tfvars`, and `gh variable set DATABRICKS_HOST` for CI —
-    the same steps used to correct this project's own default provider target once already), or
-    pick a different (already-matching) workspace instead.
-  - **Known limitation, say so rather than improvising around it**: this project's Terraform can
-    target only one workspace at a time for Unity Catalog resources, because Terraform provider
-    blocks can't be generated dynamically via `for_each` the way resources can (unlike
-    `modules/workspace`, which only ever needs one shared account-level provider regardless of
-    how many workspaces exist). Catalogs across two *different* workspaces in the same Terraform
-    state would need a distinct, manually-added aliased `databricks` provider per workspace —
-    that's a real design change, not something Phase 1's conversation can paper over.
-- **Is this catalog for development or production?** Sets the entry's `environment` field
-  (`dev` | `stg` | `prod`). This determines whether the catalog name below is pattern-enforced.
-- **A short catalog slug/name.** For `environment = "dev"` (or `stg`), any name works — e.g.
-  `analytics`. For `environment = "prod"`, the name **must** follow
-  `../../../../databricks/docs/naming-conventions.md`'s catalog pattern:
-  `<env>_<domain>[_<subdomain>]` (e.g. `prod_analytics`, `prod_sales_events`) — this is enforced
-  by a Terraform `validation` block on `var.catalogs`, so a non-matching prod name fails at
-  `terraform plan`, not just in this conversation. Don't silently rename what the user asked for
-  to make it compliant — show them the pattern and ask for a compliant name instead.
-- **Comment** (optional) describing the catalog's purpose.
-- **Root S3 bucket name** for this catalog's external storage — must be globally unique across
-  **all of S3**. Suggest `<catalog-slug>-uc-storage-<random-suffix>` and confirm.
-- **Storage credential / IAM role name** — suggest a default
-  (`databricks-uc-<catalog-slug>-storage`), confirmable.
-- **Schema names** to create inside the catalog (a list; can be empty and added later by editing
-  the same map entry).
-- **Confirm the AWS identity**: run `aws sts get-caller-identity`, same rationale as `5.1` — the
-  new IAM role/bucket land in whichever AWS account this resolves to.
+Ask before touching any file; never guess.
 
-Once confirmed, write the entry into `databricks/infrastructure/catalogs.auto.tfvars` (create
-the file if it doesn't exist yet — no `.example` to copy from; the shape is documented here and
-in `modules/catalog/variables.tf`'s own descriptions). This file is **committed, not
-gitignored** — none of this data is secret.
+- **Target workspace** — catalogs land in whatever workspace the default provider targets (see
+  Step 1). List the slugs in `databricks/infrastructure/workspaces.auto.tfvars`; use
+  `AskUserQuestion` if more than one, confirm if exactly one. No default.
+- **Environment** — sets the entry's `environment` field (`dev` | `stg` | `prod`); decides whether
+  the name is pattern-enforced. Default `dev`.
+- **Catalog slug/name** — the map key. For `environment = "dev"` (or `stg`) any name works (e.g.
+  `analytics`). For `environment = "prod"` it must match the catalog pattern
+  `<env>_<domain>[_<subdomain>]` (e.g. `prod_analytics`, `prod_sales_events`) from
+  `databricks/docs/naming-conventions.md`, enforced by a Terraform `validation` block on
+  `var.catalogs` at `terraform plan`. Never silently rename; show the pattern and ask for a
+  compliant name.
+- **Comment** (optional) — the catalog's purpose.
+- **Root S3 bucket name** (`bucket_name`) — must be globally unique across all of S3. Default
+  `<catalog-slug>-uc-storage-<random-suffix>`; confirm.
+- **Storage credential / IAM role name** (`storage_credential_role_name`) — default
+  `databricks-uc-<catalog-slug>-storage`; confirm.
+- **Schema names** (`schemas`) — a list; may be empty and extended later in the same entry.
+- **`bucket_force_destroy`** — default `false`; `true` only if the user explicitly wants easy
+  teardown of a disposable/test catalog.
+- **AWS identity confirmation** — run `aws sts get-caller-identity`; the new IAM role/bucket land
+  in whichever AWS account it resolves to.
 
-## Phase 2: Implement
+### From the repo
+
+- `databricks/infrastructure/workspaces.auto.tfvars` — workspace slugs to choose from.
+- `databricks/infrastructure/account.auto.tfvars` — `databricks_account_id`, reused (from
+  `create-workspace`), not re-gathered.
+- `databricks/infrastructure/terraform.tfvars` (gitignored) — `databricks_host`/`databricks_profile`
+  for the default provider.
+- `databricks/infrastructure/catalogs.auto.tfvars` — existing catalog entries.
+
+### From upstream skills
+
+- `create-workspace` — `account.auto.tfvars` and at least one `RUNNING` workspace; its
+  `workspace_urls` output.
+
+## Prerequisites
+
+- [ ] `check-prerequisites` and `check-cicd-prerequisites` pass (or passed earlier in this
+      session). This group runs after the CI/CD foundation so state is in the S3 backend from the
+      first apply.
+- [ ] `account.auto.tfvars` exists (from `create-workspace`'s gather step).
+- [ ] At least one workspace exists and is `RUNNING` (`create-workspace` or otherwise). Which one
+      is asked in Step 1, not assumed.
+- [ ] A metastore exists and is assigned to the target workspace. Most accounts have one
+      auto-provisioned and auto-assigned per region; confirm with
+      `databricks account metastores list --profile ACCOUNT` and `databricks metastores current`.
+
+## Workflow
+
+Copy this checklist and tick it off as you go:
 
 ```
-bash .claude/skills/05-databricks-terraform-deployment/5.2-create-unity-catalog/implement.sh
+- [ ] Step 1: Confirm the target workspace
+- [ ] Step 2: Gather details and write the tfvars entry
+- [ ] Step 3: Scaffold the module
+- [ ] Step 4: Plan
+- [ ] Step 5: Apply after review
+- [ ] Step 6: Validate
 ```
 
-Idempotent — scaffolds `modules/catalog/{versions,variables,main,outputs}.tf`, root
-`catalogs.tf` (the `for_each` module block), the `catalogs` variable in `variables.tf`, and
-aggregated outputs in `outputs.tf`. Never overwrites a file that already exists, so **after the
-first catalog, this step is a no-op**. Only writes generic resource/variable definitions, never
-real values (those go into `catalogs.auto.tfvars`, handled directly per Phase 1).
+Same standing pattern as `create-workspace` (reusable module + `for_each` + committed
+`*.auto.tfvars`, no CI edits per instance), but **workspace-scoped, not account-scoped**.
+`create-workspace`'s resources use the `databricks.mws` aliased provider (operations against
+`accounts.cloud.databricks.com`). Catalogs, schemas, storage credentials, and external locations
+use the plain **default** `databricks` provider in `providers.tf` (configured by
+`databricks_host`/`databricks_profile` locally, or `TF_VAR_databricks_host` / the `DATABRICKS_HOST`
+repo variable in CI), because Unity Catalog's REST API operates against one workspace. So
+`modules/catalog` needs no `configuration_aliases` in its `versions.tf`, and the root `catalogs.tf`
+module call needs no `providers = {}` block.
 
-Requires `account.auto.tfvars` to already exist (errors out with a pointer to
-`5.1-create-workspace` if not) — `databricks_account_id` is reused from there as the storage
-credential IAM role's `external_id`, the same idiom `5.1`'s cross-account role already uses.
+### Step 1: Confirm the target workspace
 
-Uses the `databricks` provider's own `databricks_aws_unity_catalog_assume_role_policy` and
-`databricks_aws_unity_catalog_policy` data sources — the Unity-Catalog-specific analogues of the
-`databricks_aws_*` data sources `5.1`'s module uses for its cross-account role — to generate the
-IAM trust/permissions policies, rather than hand-maintained policy JSON.
+This is a hard architectural constraint, not a formality: every catalog in this project shares
+whatever one workspace the default provider targets; there is no per-catalog workspace selection.
 
-## Phase 3: Deploy
+1. Ask which workspace (see Inputs). Never treat it as answered just because the provider already
+   targets *some* workspace.
+2. Get its real URL: `terraform output workspace_urls` (once applied) or the Account Console.
+3. Get the current provider target: locally
+   `databricks auth describe --profile <databricks_profile from terraform.tfvars>`; in CI the
+   `DATABRICKS_HOST` repo variable.
+4. If they differ, stop and ask: repoint the provider (`databricks auth login --profile <name>` +
+   `databricks_profile` in `terraform.tfvars`, and `gh variable set DATABRICKS_HOST` for CI), or
+   pick a workspace that already matches.
 
-Same two options as `5.1`, same discipline (never auto-apply, human reviews the plan first):
+Catalogs in two different workspaces in the same state would need a manually added aliased
+`databricks` provider per workspace, because provider blocks cannot be generated with `for_each`
+(unlike `modules/workspace`, which needs one shared account-level provider). That is a design
+change — say so rather than improvising. Details:
+[default-provider-target.md](../../../../docs/known-issues/default-provider-target.md).
 
-**A. Through the CI/CD pipeline** — commit whatever Phase 2 scaffolded (first catalog only) plus
-the Phase 1 edit to `catalogs.auto.tfvars`, push, open a PR. `terraform-plan.yml` posts the plan
-automatically — no repo-variable or workflow changes needed. Merging triggers
-`terraform-apply.yml`.
+### Step 2: Gather details and write the tfvars entry
 
-**B. Directly, from this machine**:
+Collect and confirm the remaining inputs. Write the entry into
+`databricks/infrastructure/catalogs.auto.tfvars` (create it if missing; no `.example` — the shape
+is in `modules/catalog/variables.tf`'s descriptions and the `catalogs` variable). Committed, not
+gitignored: none of it is secret.
+
+### Step 3: Scaffold the module
+
+Run exactly:
 
 ```
-bash .claude/skills/05-databricks-terraform-deployment/5.2-create-unity-catalog/deploy.sh plan
+bash ${CLAUDE_SKILL_DIR}/implement.sh
 ```
 
-Checks ordinary workspace-level Databricks auth (not account-level — see "Key difference"
-above), warns on any `bucket_name` in `catalogs.auto.tfvars` that's already reachable in S3,
-then `terraform init` + `plan -out=tfplan`. Show the plan to the user and get explicit
-confirmation — this creates real, billed AWS + Databricks infrastructure. Once confirmed:
+Idempotent: scaffolds `modules/catalog/{versions,variables,main,outputs}.tf`, root `catalogs.tf`
+(the `for_each` module block), the `catalogs` variable in `variables.tf`, and aggregated outputs
+in `outputs.tf`. Never overwrites an existing file, so after the first catalog it is a no-op
+(confirm "Nothing to do"). Writes only generic definitions, never real values.
+
+It errors out if `account.auto.tfvars` is missing (pointing to `create-workspace`):
+`databricks_account_id` becomes the storage credential IAM role's `external_id`, the same idiom as
+the cross-account role. It uses the `databricks_aws_unity_catalog_assume_role_policy` and
+`databricks_aws_unity_catalog_policy` data sources (the Unity Catalog analogues of the
+`databricks_aws_*` data sources in `modules/workspace`) instead of hand-maintained policy JSON.
+
+### Step 4: Plan
+
+Default — **A. Through the CI/CD pipeline.** Commit what Step 3 scaffolded (first catalog only)
+plus the `catalogs.auto.tfvars` edit, branch, push, open a PR (`open-terraform-pr`).
+`terraform-plan.yml` posts the plan. No repo-variable or workflow change.
+
+Escape hatch — **B. Locally**, for a fast plan-review loop:
 
 ```
-bash .claude/skills/05-databricks-terraform-deployment/5.2-create-unity-catalog/deploy.sh apply
+bash ${CLAUDE_SKILL_DIR}/deploy.sh plan
 ```
 
-Applies exactly the reviewed `tfplan`, then prints `catalog_names` / `catalog_external_location_urls`
-/ `catalog_schema_full_names` (maps keyed by each catalog's slug).
+It checks ordinary workspace-level auth only (`authenticate-databricks`; no account-admin OAuth
+login, since nothing here is account-level), warns on any `bucket_name` in `catalogs.auto.tfvars`
+already reachable in S3, then runs `terraform init` + `plan -out=tfplan`.
 
-## Adding catalog #2 and beyond
+Show the plan to the user, with destroys called out. If plan fails (e.g. the prod name
+validation), fix the entry and re-plan.
 
-Once the module exists (Phase 2 has run once), adding another catalog is: Phase 1's
-conversation again, add a new entry to the already-existing `catalogs.auto.tfvars`, then Phase 3
-as usual. `implement.sh` has nothing left to do (confirm it reports "Nothing to do"). No
-`.github/workflows/*.yml` edit and no `gh variable set` at any point, for any number of catalogs.
+### Step 5: Apply after review
 
-## Known IAM propagation delay
+Get explicit confirmation — this creates real, billed AWS + Databricks infrastructure. Never
+auto-apply.
 
-Same class of issue as `5.1`'s workspace cross-account role: `databricks_storage_credential` can
-fail on `apply` with a credential-validation error even though the IAM role/policy were just
-created successfully, because Databricks validates the role by actually assuming it and IAM is
-eventually consistent. `modules/catalog/main.tf` includes a `time_sleep.iam_propagation`
-resource (30s) that the storage credential depends on. If it still fails, the role/policy are
-already in state — re-run `deploy.sh plan` then `deploy.sh apply` again, nothing needs to be
-recreated.
+- **A.** Merge the PR; `terraform-apply.yml` applies.
+- **B.** Only if the user explicitly overrides the repo's never-apply-locally rule:
 
-## Constraints
+```
+bash ${CLAUDE_SKILL_DIR}/deploy.sh apply
+```
 
-- Never creates or assigns a metastore — assumes one already exists and is assigned to the
-  target workspace. Say so rather than improvising metastore-creation resources if the user's
-  account genuinely doesn't have one yet; that's a distinct, one-time account-level task.
-- Never applies without a human-reviewed `plan` step first, whether local (`deploy.sh apply`
-  hard-refuses without a saved `tfplan`) or via the pipeline.
-- Never guesses or silently defaults the bucket name, catalog name, or which AWS identity is
-  active — always confirmed with the user in Phase 1.
-- Never guesses which workspace catalogs land in — always ask explicitly in Phase 1 and verify
-  it against the default provider's *actual* current target before proceeding; this is the one
-  gotcha specific to this skill that `5.1` didn't have to worry about.
-- Never treats "which workspace" as answered just because the default provider already targets
-  *some* workspace — with more than one workspace in `workspaces.auto.tfvars`, that could easily
-  be the wrong one. Ask, don't assume.
-- `implement.sh` never overwrites existing files and never writes real per-catalog values —
-  those only ever go into the committed `catalogs.auto.tfvars`, directly, per Phase 1.
-- `bucket_force_destroy` defaults to `false` in each map entry — only set `true` if the user
-  explicitly wants easy teardown of a disposable/test catalog.
-- Each catalog gets its own dedicated bucket + IAM role + storage credential (not a shared
-  credential across catalogs) — matches `modules/workspace`'s self-containment. If the user
-  wants a shared credential/bucket across multiple catalogs later, that's a variation to design
-  separately, not this module's default behavior.
-- Never accepts a non-compliant name for a `prod` catalog and proceeds anyway — the Terraform
-  `validation` block on `var.catalogs` will reject it at `plan` time regardless, so catching it
-  in Phase 1 just saves a round trip. See `databricks/docs/naming-conventions.md`.
+It applies exactly the reviewed `tfplan` and prints outputs.
+
+### Step 6: Validate
+
+Read back the outputs (see Verification). If the apply failed, see Known issues, fix, and return
+to Step 4.
+
+**Adding catalog #2 and beyond:** Steps 1–2 again, a new entry in the existing
+`catalogs.auto.tfvars`, Step 3 reports "Nothing to do", then Steps 4–6. No
+`.github/workflows/*.yml` edit and no `gh variable set`, for any number of catalogs.
+
+## Outputs
+
+### Files changed
+
+- `databricks/infrastructure/catalogs.auto.tfvars` — new or extended entry; committed.
+- First run only: `modules/catalog/*.tf`, `catalogs.tf`, `variables.tf`, `outputs.tf`; committed.
+- `databricks/infrastructure/tfplan` — local plan file (option B); deleted after apply.
+
+### Report to the user
+
+- The confirmed target workspace and its URL.
+- PR link (option A) or plan summary, with destroys on their own line.
+- After apply: `catalog_names`, `catalog_external_location_urls`, `catalog_schema_full_names`
+  (maps keyed by catalog slug).
+
+## Verification
+
+- `terraform output catalog_names`, `terraform output catalog_external_location_urls`, and
+  `terraform output catalog_schema_full_names` show the new slug.
+- `databricks catalogs list --profile <databricks_profile>` against the confirmed workspace lists
+  the catalog.
+
+## Rules
+
+### Always
+
+- Terraform reaches real infra only through a PR and CI; show the plan and get explicit approval.
+- Apply only from a reviewed plan (`deploy.sh apply` hard-refuses without a saved `tfplan`).
+- Confirm the target workspace against the default provider's actual current target before
+  proceeding; confirm bucket name, catalog name, and the active AWS identity.
+- Follow `databricks/docs/naming-conventions.md`; for a `prod` catalog, require a compliant name.
+- Give each catalog its own bucket + IAM role + storage credential (matches `modules/workspace`'s
+  self-containment). A shared credential/bucket across catalogs is a separate design.
+- Keep one resource type per PR; use generic example names (`sales`, `finance`, `analytics`).
+- Add a catalog as a committed `catalogs.auto.tfvars` entry only.
+
+### Never
+
+- Never apply locally (`deploy.sh apply`) unless the user explicitly overrides the repo rule in
+  those words; never auto-apply; never `terraform destroy` unless asked in those words.
+- Never create or assign a metastore; say so if the account lacks one.
+- Never guess which workspace catalogs land in, or treat it as answered because the provider
+  targets *some* workspace.
+- Never accept a non-compliant `prod` name and proceed — the `validation` block rejects it at plan
+  anyway.
+- Never let `implement.sh` overwrite files or write real per-catalog values.
+- Never set `bucket_force_destroy` to `true` without an explicit request.
+- Never edit `.github/workflows/*.yml` or run `gh variable set` to add a catalog.
+
+## Known issues
+
+- **IAM propagation delay.** `databricks_storage_credential` can fail on apply with a
+  credential-validation error although the role/policy were just created.
+  `modules/catalog/main.tf` has a `time_sleep.iam_propagation` (30s) that the storage credential
+  depends on. If it still fails, re-run `deploy.sh plan` then `deploy.sh apply` (or the pipeline);
+  nothing needs recreating. See [iam-propagation.md](../../../../docs/known-issues/iam-propagation.md).
+- **Silent wrong-workspace target.** If `providers.tf`'s default connection points at a different
+  workspace than intended, catalogs are created there silently. See Step 1 and
+  [default-provider-target.md](../../../../docs/known-issues/default-provider-target.md).
+- **Bucket name collision.** Apply fails with `BucketAlreadyExists` if `bucket_name` is taken
+  anywhere in S3; pick a different name.
+
+## References
+
+- `${CLAUDE_SKILL_DIR}/implement.sh` — execute: scaffolds `modules/catalog` and wiring.
+- `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (workspace auth, bucket check, saved plan) and `apply` (reviewed plan only).
+- [`docs/known-issues/default-provider-target.md`](../../../../docs/known-issues/default-provider-target.md) — read: workspace targeting.
+- [`docs/known-issues/iam-propagation.md`](../../../../docs/known-issues/iam-propagation.md) — read: IAM propagation.
+- `databricks/docs/naming-conventions.md` — read: catalog naming pattern (sibling repo).

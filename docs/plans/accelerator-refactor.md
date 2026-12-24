@@ -164,6 +164,30 @@ Recorded by the migration agents; none were changed in step 1.
 - **Branch protection.** The old open-terraform-pr text implied branch protection is configured
   by the CI/CD skills; nothing configures it. Only the `production` environment gate is
   scaffolded. Decide whether a skill should set branch protection.
+- **Logic conflict: discover-line-of-business vs deploy-line-of-business.** The discover skill
+  refuses a tier whose tfvars entry still has `host = null`, but after a unit's workspace PR the
+  host is always `null` until the first catalog PR, which is exactly what the deploy skill sets.
+  Read literally, the first catalog for every unit is blocked. The intended check is probably
+  "workspace merged, applied and `RUNNING`". Needs a decision and a wording fix.
+- **deploy-business-unit DR entry** says "same as map-org-pattern Phase 2 would", but that skill
+  writes docs, not tfvars; the tfvars analogue is in deploy-organization / build-pattern-module.
+- **Workspace display names.** deploy-business-unit / deploy-environment-tier use
+  `<bu_key>-<env>` display names (e.g. `flightops-dev`); the 01-pattern workspace naming standard
+  is now `<org>_<bu>_<env>`. Check which is current.
+- **Example org names.** 07–09 keep the original examples `meridian-financial`, `flightops`,
+  `crew_ops`; confirm none is a real company (repos are public).
+- **Scaffolders lag the live repo.** manage-catalog-access's `implement.sh` does not scaffold the
+  prod `var.groups` naming `validation` blocks (live `variables.tf` has them; a fresh scaffold
+  would not enforce prod group names). create-workspace's `implement.sh` has no `admin_emails`
+  field, which the live repo and manage-catalog-access rely on. Fold into the heredoc →
+  templates work.
+- **Stale script messages in 05.** `deploy.sh`/`implement.sh` print "see SKILL.md Phase 1",
+  "run 5.1-create-workspace's Phase 1 first", and old skill names; skills now have Steps.
+- **CI host variable.** Old create-catalog named both `TF_VAR_databricks_host` and the
+  `DATABRICKS_HOST` repo variable; confirm which the workflows use.
+- **Local apply tightened (deliberate).** Platform skills used to present local `deploy.sh apply`
+  as an equal option; they now default to PR/CI, keep local `plan` for fast review, and allow
+  local `apply` only on an explicit override, per the repo's never-apply-locally rule.
 - **00-shared README** describes severity gating and dependency scanning that the Checkov switch
   removed (moot once the README is deleted in step 2).
 
