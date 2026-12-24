@@ -54,7 +54,8 @@ touches Terraform.
 - `docs/organization/<NN>-pattern/<org-slug>/org-structure.yaml` — the unit, its own `environments`, existing `lines_of_business`.
 - `docs/organization/<NN>-pattern/<org-slug>/databricks-mapping.md` — the unit's row to extend.
 - `docs/organization/<NN>-pattern/pattern-definition.md` — catalog-shape rules (e.g. `01-pattern`: catalog `domain` = the unit's own key, `subdomain` = the LOB's key; `bronze`/`silver`/`gold` schemas by default).
-- `databricks/infrastructure/pattern<NN>_units.auto.tfvars` — read only: whether the tier's entry still has `host = null`.
+- `databricks/infrastructure/pattern<NN>_units.auto.tfvars` — read only: whether the tier's entry still has `host = null`
+  (expected before the unit's first catalog; tells `deploy-line-of-business` to set it).
 - `databricks/docs/naming-conventions.md` — catalog and slug naming.
 
 ### From upstream skills
@@ -67,10 +68,11 @@ touches Terraform.
 - [ ] `org-structure.yaml` and `databricks-mapping.md` exist for the target org and the business unit
   appears in both (from `discover-org-structure`/`map-org-pattern`, or `discover-business-unit`). If
   the unit does not exist, stop and point at `discover-business-unit`.
-- [ ] The target tier's workspace is confirmed `RUNNING` — ask the user, or check
-  `terraform output workspace_urls` / the Account Console. Do not proceed against a tier that is
-  still workspace-only (`host = null` in its `pattern<NN>_units.auto.tfvars` entry) or not yet
-  merged/applied, since a LOB catalog needs a real host to attach its provider to.
+- [ ] The target tier's workspace is merged, applied and confirmed `RUNNING` — ask the user, or
+  check `terraform output workspace_urls` / the Account Console. Stop if its workspace PR is
+  unmerged or unapplied, since a LOB catalog needs a real host to attach its provider to.
+  `host = null` in the tfvars entry is **not** a reason to stop: it is expected until the unit's
+  first catalog, and `deploy-line-of-business` sets it from the real URL in that PR.
 - [ ] The org's `pattern-definition.md` has been read for catalog-shape rules.
 
 ## Workflow

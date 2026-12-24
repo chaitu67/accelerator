@@ -33,5 +33,4 @@ jobs:
       - name: Registry up to date
         run: python3 scripts/gen_registry.py --check
       - name: Shellcheck skill scripts
-        # Error level gates; existing warnings are tracked in docs/plans/accelerator-refactor.md.
-        run: shellcheck -S error .claude/skills/*/*.sh scripts/hooks/*.sh
+        run: shellcheck -S warning .claude/skills/*/*.sh scripts/hooks/*.sh

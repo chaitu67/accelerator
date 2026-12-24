@@ -88,7 +88,7 @@ if ! databricks current-user me --profile "$WORKSPACE_PROFILE" >/dev/null 2>&1; 
 fi
 echo "Authenticated."
 
-cd "$INFRA_DIR"
+cd "$INFRA_DIR" || exit 1
 echo
 echo "== terraform init =="
 if ! terraform init -input=false; then

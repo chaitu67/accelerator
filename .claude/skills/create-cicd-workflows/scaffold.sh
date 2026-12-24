@@ -31,7 +31,7 @@ else
 # Never runs apply. Posts the plan output as a PR comment so reviewers see
 # exactly what would change. Both AWS and Databricks auth are OIDC/workload
 # identity federation -- no long-lived key or secret anywhere in this workflow.
-# See the 04-github-cicd skill group (accelerator/.claude/skills/04-github-cicd).
+# See the accelerator CI/CD skills (accelerator/docs/architecture/phases/github-cicd.md).
 name: Terraform Plan
 
 on:

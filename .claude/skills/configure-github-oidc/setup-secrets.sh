@@ -37,10 +37,10 @@ fi
 
 REGION=""
 if [ -f "$INFRA_DIR/backend.tf" ]; then
-  REGION="$(grep -oE 'region\s*=\s*"[^"]+"' "$INFRA_DIR/backend.tf" | head -1 | cut -d'"' -f2)"
+  REGION="$(grep -oE 'region\s*=\s*"[^"]+"' "$INFRA_DIR/backend.tf" | head -1 | cut -d'"' -f2 || true)"
 fi
 if [ -z "$REGION" ] && [ -f "$INFRA_DIR/terraform.tfvars" ]; then
-  REGION="$(grep -E '^aws_region' "$INFRA_DIR/terraform.tfvars" | sed -E 's/^aws_region[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/')"
+  REGION="$(grep -E '^aws_region' "$INFRA_DIR/terraform.tfvars" | sed -E 's/^aws_region[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/' || true)"
 fi
 [ -z "$REGION" ] && REGION="us-east-1"
 

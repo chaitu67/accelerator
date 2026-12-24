@@ -6,7 +6,7 @@
 # GitHub's own OIDC token is exchanged for a Databricks token at run time.
 #
 # Requires account-level Databricks auth already set up (the ACCOUNT profile
-# created by 05-databricks-terraform-deployment's deploy.sh / an account admin
+# created by create-workspace's deploy.sh / an account admin
 # login) -- this is account-admin territory, same as workspace creation.
 set -euo pipefail
 
@@ -155,7 +155,7 @@ CURRENT_SUBJECTS="$(existing_policy_subjects)"
 
 create_policy() {
   local subject="$1" description="$2"
-  if echo "$CURRENT_SUBJECTS" | grep -qxF "$subject"; then
+  if grep -qxF "$subject" <<<"$CURRENT_SUBJECTS"; then
     echo "policy for subject '$subject' already exists -- skipping."
     return
   fi
