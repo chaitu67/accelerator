@@ -49,7 +49,7 @@ handles the reuse-current-branch case, the clean-tree-with-unpushed-commits case
 PR-already-exists case.
 
 ```
-bash .claude/skills/04-github-cicd/4.5-open-terraform-pr/open-pr.sh \
+bash .claude/skills/open-terraform-pr/open-pr.sh \
   <branch-name> <commit-message> <pr-title> [pr-body] [base-branch]
 ```
 
