@@ -186,10 +186,10 @@ Recorded by the migration agents; none were changed in step 1.
   "workspace merged, applied and `RUNNING`". Needs a decision and a wording fix.
 - **FIXED (fix/skill-wording): deploy-business-unit DR entry** says "same as map-org-pattern Phase 2 would", but that skill
   writes docs, not tfvars; the tfvars analogue is in deploy-organization / build-pattern-module.
-- **FIXED (fix/skill-wording): workspace display names.** Skills now use `<org>_<bu_key>_<env>`; DR standbys `<org>_<bu_key>_<env>_dr` (extension of the standard, to confirm and add to naming-conventions.md). deploy-business-unit / deploy-environment-tier use
+- **FIXED (fix/skill-wording): workspace display names.** Skills now use `<org>_<bu_key>_<env>`; DR standbys `<org>_<bu_key>_<env>_dr` (confirmed by the owner; added to naming-conventions.md). deploy-business-unit / deploy-environment-tier use
   `<bu_key>-<env>` display names (e.g. `flightops-dev`); the 01-pattern workspace naming standard
   is now `<org>_<bu>_<env>`. Check which is current.
-- **Example org names.** 07–09 keep the original examples `meridian-financial`, `flightops`,
+- **RESOLVED 2026-12-24: example org names** are fictional (confirmed by the owner). Original: 07–09 keep the original examples `meridian-financial`, `flightops`,
   `crew_ops`; confirm none is a real company (repos are public).
 - **FIXED (refactor/terraform-templates), partly wrong.** The manage-catalog-access half was
   incorrect: its scaffold already carries both prod `var.groups` validation blocks. The
