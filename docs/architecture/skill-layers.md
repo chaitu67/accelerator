@@ -1,7 +1,7 @@
 # Skill layers and why they run in this order
 
 The accelerator's skills fall into four layers. This doc keeps the reasoning that used to live in
-the numbered group READMEs, so it survives the move to layer folders. Skill names are the
+the numbered group READMEs, so it survives the move to flat, layer-tagged skill folders. Skill names are the
 number-free names from `docs/skill-rename-map.tsv`.
 
 ## Contents
