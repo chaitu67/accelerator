@@ -112,8 +112,8 @@ mismatch means Step 1 picked the wrong pattern, not that the pattern needs a one
 For `01-pattern`, for every business unit and shared department, and every environment tier listed
 under it:
 
-- **One dedicated workspace per (unit × environment tier)**, displayed as `<unit_key>-<env>`
-  (e.g. `retail-dev`). The Terraform `unit_key` itself must be underscore-only, no hyphens (a
+- **One dedicated workspace per (unit × environment tier)**, with `display_name`
+  `<org>_<bu_key>_<env>` per `databricks/docs/naming-conventions.md` (e.g. `<org>_retail_dev`). The Terraform `unit_key` itself must be underscore-only, no hyphens (a
   Terraform identifier rule — see `01-pattern/pattern-definition.md`). Its `aws_region` comes from
   `environment_regions[<env>]`, or the unit's own `region_overrides[<env>]` if stated — never
   unset or guessed. A single-region org has no `environment_regions` at all and every workspace
@@ -122,7 +122,8 @@ under it:
   `domain` = the unit's `key`; `subdomain` = the LOB's `key` (naming-conventions.md). A unit with
   no LOB split gets one catalog per tier (domain only).
 - **A `dr` block** in `org-structure.yaml` → every unit with a tier in `dr.tiers` also gets one
-  workspace-only DR standby named `<unit_key>-<tier>-dr` (e.g. `retail-prod-dr`), `aws_region` =
+  workspace-only DR standby: unit_key `<bu_key>_<tier>_dr`, `display_name` `<org>_<bu_key>_<tier>_dr`
+  (e.g. `<org>_retail_prod_dr`), `aws_region` =
   `dr.region`, `catalogs = {}` permanently. This is not the two-phase "catalogs follow later" case:
   it never gets catalogs through this pipeline; data replication into it is a separate concern.
   Applies to every unit with that tier — business units and shared departments — unless the user

@@ -103,7 +103,7 @@ if Step 1 item 2 surfaced one.
 ### Step 3: Update databricks-mapping.md
 
 Update the unit's row (or add one, depending on the doc's table shape) with the new tier's planned
-workspace name (`<bu_key>-<env>`), catalogs "none yet — via `discover-line-of-business` /
+workspace name (`<org>_<bu_key>_<env>`), catalogs "none yet — via `discover-line-of-business` /
 `deploy-line-of-business`," groups/grants "pending catalogs." State the real infra count this adds
 (one more workspace, plus a DR standby if `org-structure.yaml`'s `dr` block covers this tier).
 
@@ -130,7 +130,7 @@ until all pass.
 ## Verification
 
 - Read `org-structure.yaml` back and confirm the tier is in the unit's `environments`.
-- Read `databricks-mapping.md` back and confirm the planned `<bu_key>-<env>` workspace.
+- Read `databricks-mapping.md` back and confirm the planned `<org>_<bu_key>_<env>` workspace.
 - The lower-tier deployment state was read from real repo/Terraform state, not inferred.
 
 ## Rules

@@ -118,8 +118,8 @@ Append the new entry to `business_units` (or `shared_departments`), following
 Add one row to the per-unit table (`map-org-pattern`'s Step 3 Section-1-style format):
 
 - The unit's key and its full list of requested environments.
-- Planned workspace name(s), one per tier, `<bu_key>-<env>` (e.g. `retail-dev`, `retail-stg`,
-  `retail-prod`), each marked "planned, not yet deployed" except the first, which
+- Planned workspace name(s), one per tier, `<org>_<bu_key>_<env>` (e.g. `<org>_retail_dev`,
+  `<org>_retail_stg`, `<org>_retail_prod`), each marked "planned, not yet deployed" except the first, which
   `deploy-business-unit` is about to create.
 - Catalogs: "none yet — via `discover-line-of-business` then `deploy-line-of-business`".
 - Groups/grants: "pending catalogs".
@@ -154,7 +154,7 @@ no `lines_of_business` key was written; YAML still parses. Fix and re-check unti
 - Read `org-structure.yaml` back and confirm the new entry is present with the expected fields and
   no `lines_of_business` key.
 - Read `databricks-mapping.md` back and confirm the row lists every requested tier with its planned
-  `<bu_key>-<env>` workspace name.
+  `<org>_<bu_key>_<env>` workspace name.
 
 ## Rules
 

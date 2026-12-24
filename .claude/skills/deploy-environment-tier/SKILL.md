@@ -86,7 +86,8 @@ confirm it actually scaffolded something. Do not hand-edit the generated file.
 
 Add this unit_key's entry to `pattern<NN>_units.auto.tfvars`, from the tier's `databricks-mapping.md` row:
 
-- `workspace = {...}`: `display_name` (`<bu_key>-<env>`, e.g. `flightops-stg`), `aws_region` (from
+- `workspace = {...}`: `display_name` (`<org>_<bu_key>_<env>` per `databricks/docs/naming-conventions.md`,
+  e.g. `<org>_flightops_stg`), `aws_region` (from
   `org-structure.yaml`'s `environment_regions[<env>]` or the unit's own `region_overrides[<env>]`),
   `root_bucket`, `admin_emails`, and any other field the pattern's module schema calls for.
 - `host = null` — never fabricate a placeholder URL.
@@ -95,7 +96,8 @@ Add this unit_key's entry to `pattern<NN>_units.auto.tfvars`, from the tier's `d
   tier's catalogs are independent Unity Catalog objects.
 
 If `org-structure.yaml`'s `dr` block covers this tier, also add its workspace-only DR-standby entry
-(`<bu_key>_<env>_dr`, `aws_region = dr.region`, `catalogs = {}` permanently).
+(unit_key `<bu_key>_<env>_dr`, `display_name` `<org>_<bu_key>_<env>_dr`, `aws_region = dr.region`,
+`catalogs = {}` permanently).
 
 ### Step 3: Submit the PR
 
