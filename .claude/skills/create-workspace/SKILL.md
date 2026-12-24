@@ -65,6 +65,10 @@ Ask before touching any file; never guess or silently default anything with real
   `ACCOUNT`.
 - **`root_bucket_force_destroy`** — default `false` (AWS's safe default); `true` only if the user
   explicitly wants easy teardown of a disposable workspace.
+- **Workspace admins (`admin_emails`)** — account user emails to get ADMIN on this workspace.
+  Account-admin status alone does not grant workspace access; without at least one entry, nobody
+  can log in to the new workspace until someone assigns access by hand. Default: the user's own
+  account email, confirmed. Each email must already be a user in the Databricks account.
 
 ### From the repo
 
@@ -119,7 +123,7 @@ Collect and confirm every input above. Then add a new entry to the `workspaces` 
 `databricks/infrastructure/workspaces.auto.tfvars` (create the file if missing; there is no
 `.example` — the shape is in `variables.tf` and the file's own comments once created). Fields:
 `display_name`, `deployment_name`, `aws_region`, `root_bucket`, `root_bucket_force_destroy`,
-`cross_account_role_name`, `pricing_tier`. The file is committed, not gitignored: names, regions,
+`cross_account_role_name`, `pricing_tier`, `admin_emails`. The file is committed, not gitignored: names, regions,
 bucket names and tiers already appear in every `terraform plan`/PR comment.
 
 First time only, write `databricks_account_id` into `databricks/infrastructure/account.auto.tfvars`
@@ -285,6 +289,10 @@ genuinely new kind of input (e.g. customer-managed VPC) is a module change (vari
 ## References
 
 - `${CLAUDE_SKILL_DIR}/implement.sh` — execute: scaffolds the account provider, `modules/workspace`, and wiring.
+- `${CLAUDE_SKILL_DIR}/templates/` — read: the Terraform `implement.sh` copies in (`infrastructure/` mirrors
+  the target paths; `append/` holds blocks added to root `variables.tf`/`outputs.tf`). Change the
+  Terraform here, never inline in the script; `scripts/check_template_drift.py` compares it with
+  the live repo.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (auth check, bucket check, saved plan) and `apply` (reviewed plan only).
 - [`docs/known-issues/iam-propagation.md`](../../../docs/known-issues/iam-propagation.md) — read: the shared IAM propagation gotcha.
 - `databricks/docs/naming-conventions.md` — read: naming rules (sibling repo).
