@@ -173,9 +173,12 @@ Recorded by the migration agents; none were changed in step 1.
 - **check-cicd-prerequisites credential wording** was wrong in the old doc (client ID is a repo
   variable, not a secret; federated needs no secret). The new skill documents what `check.sh`
   does.
-- **Branch protection.** The old open-terraform-pr text implied branch protection is configured
-  by the CI/CD skills; nothing configures it. Only the `production` environment gate is
-  scaffolded. Decide whether a skill should set branch protection.
+- **RESOLVED 2026-12-24: branch protection.** Both repos already had manual protection on `main`
+  (PR + 1 approval, no force-push or deletion; `enforce_admins` off so the sole maintainer can
+  merge). Added required status checks, pinned to the GitHub Actions app: accelerator `check` and
+  `template-drift` (path filter removed so they run on every PR), databricks `scan`. Databricks
+  `plan` is not required because it only runs for `infrastructure/**`. Still no skill sets this;
+  add one only if the accelerator is used to bootstrap new repos.
 - **FIXED (fix/script-correctness): logic conflict: discover-line-of-business vs deploy-line-of-business.** The discover skill
   refuses a tier whose tfvars entry still has `host = null`, but after a unit's workspace PR the
   host is always `null` until the first catalog PR, which is exactly what the deploy skill sets.
