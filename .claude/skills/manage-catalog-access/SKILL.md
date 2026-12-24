@@ -249,6 +249,10 @@ grants.
 ## References
 
 - `${CLAUDE_SKILL_DIR}/implement.sh` — execute: scaffolds `modules/group`, `groups.tf`, `catalog_access.tf`.
+- `${CLAUDE_SKILL_DIR}/templates/` — read: the Terraform `implement.sh` copies in (`infrastructure/` mirrors
+  the target paths; `append/` holds blocks added to root `variables.tf`/`outputs.tf`). Change the
+  Terraform here, never inline in the script; `scripts/check_template_drift.py` compares it with
+  the live repo.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (account + workspace auth, saved plan) and `apply` (reviewed plan only).
 - [`docs/known-issues/default-provider-target.md`](../../../docs/known-issues/default-provider-target.md) — read: workspace targeting.
 - `databricks/docs/naming-conventions.md` — read: group naming pattern and type vocabulary (sibling repo).

@@ -225,6 +225,10 @@ Step 2 reports "Nothing to do", then Steps 3–5. No `.github/workflows/*.yml` e
 ## References
 
 - `${CLAUDE_SKILL_DIR}/implement.sh` — execute: scaffolds `modules/volume` and `volumes.tf`.
+- `${CLAUDE_SKILL_DIR}/templates/` — read: the Terraform `implement.sh` copies in (`infrastructure/` mirrors
+  the target paths; `append/` holds blocks added to root `variables.tf`/`outputs.tf`). Change the
+  Terraform here, never inline in the script; `scripts/check_template_drift.py` compares it with
+  the live repo.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (workspace auth, saved plan) and `apply` (reviewed plan only).
 - [`docs/known-issues/default-provider-target.md`](../../../docs/known-issues/default-provider-target.md) — read: workspace targeting.
 - `databricks/docs/naming-conventions.md` — read: volume naming pattern (sibling repo).

@@ -13,6 +13,10 @@ on:
       - ".github/workflows/skills.yml"
   push:
     branches: [main]
+  schedule:
+    # Weekly: catches modules changed directly in the infrastructure repo.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,3 +38,28 @@ jobs:
         run: python3 scripts/gen_registry.py --check
       - name: Shellcheck skill scripts
         run: shellcheck -S warning .claude/skills/*/*.sh scripts/hooks/*.sh
+
+  template-drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: accelerator
+      - name: Resolve the infrastructure repo from repos.txt
+        id: live
+        run: |
+          url="$(grep -vE '^\s*(#|$)' accelerator/.claude/skills/clone-sibling-repos/repos.txt | head -1)"
+          slug="${url#https://github.com/}"; slug="${slug%.git}"
+          echo "repo=$slug" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ steps.live.outputs.repo }}
+          persist-credentials: false
+          path: databricks
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+      - name: Templates are terraform-fmt clean
+        run: terraform fmt -check -recursive accelerator/.claude/skills
+      - name: Templates match the live repo
+        run: python3 accelerator/scripts/check_template_drift.py --live databricks --diff

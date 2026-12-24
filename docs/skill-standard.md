@@ -120,6 +120,10 @@ These go in the relevant skill's `### Always` / `### Never` whenever its `risk` 
 - Generic examples only (`sales`, `finance`, `analytics`) — the repos are public.
 - A new instance of an existing resource type is a committed `*.auto.tfvars` edit, never a CI
   workflow or repo-variable change.
+- Terraform a skill scaffolds lives as real files in `<skill>/templates/` (`infrastructure/<path>`
+  for whole files, `append/<file>.<name>.tf` for appended blocks), never as heredocs in a script.
+  `scripts/check_template_drift.py` (CI, weekly too) fails when they differ from the live repo
+  beyond comments and descriptions.
 
 ## 5. Review checklist
 

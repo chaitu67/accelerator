@@ -134,8 +134,9 @@ skill name outside `docs/plans/` and the rename map.
 
 ## Deferred (separate plans)
 
-- Terraform module heredocs → `templates/terraform/modules/` (changes script behavior; needs its
-  own `terraform validate` testing).
+- **DONE (refactor/terraform-templates):** Terraform heredocs → per-skill `templates/`, synced from
+  the live repo, drift-checked in CI. (Placed per skill rather than in a shared
+  `templates/terraform/`, so each skill stays self-contained.)
 - `accelerator.config.yaml` and platform adapters — only once a second cloud or platform arrives.
 - New skills (landing zone, service principal, schema, serverless workspace, 10.x data layer) —
   built on the new structure once it lands.
@@ -187,7 +188,10 @@ Recorded by the migration agents; none were changed in step 1.
   is now `<org>_<bu>_<env>`. Check which is current.
 - **Example org names.** 07–09 keep the original examples `meridian-financial`, `flightops`,
   `crew_ops`; confirm none is a real company (repos are public).
-- **Scaffolders lag the live repo.** manage-catalog-access's `implement.sh` does not scaffold the
+- **FIXED (refactor/terraform-templates), partly wrong.** The manage-catalog-access half was
+  incorrect: its scaffold already carries both prod `var.groups` validation blocks. The
+  create-workspace `admin_emails` gap was real, as was a `terraform fmt` misalignment in the
+  generated `catalogs.tf`. Original text: manage-catalog-access's `implement.sh` does not scaffold the
   prod `var.groups` naming `validation` blocks (live `variables.tf` has them; a fresh scaffold
   would not enforce prod group names). create-workspace's `implement.sh` has no `admin_emails`
   field, which the live repo and manage-catalog-access rely on. Fold into the heredoc →
