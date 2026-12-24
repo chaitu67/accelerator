@@ -7,7 +7,7 @@ sibling `databricks` repo; see `README.md`.
 
 Every skill created or edited in this repo follows [`docs/skill-standard.md`](docs/skill-standard.md):
 
-- Use the `author-accelerator-skill` skill (`.claude/skills/00-shared/0.3-author-skill/`) for any
+- Use the `author-accelerator-skill` skill (`.claude/skills/author-accelerator-skill/`) for any
   skill creation or edit, including when asked through another tool or agent.
 - Start from [`templates/skill/SKILL.md`](templates/skill/SKILL.md). Keep its exact H2/H3
   skeleton; only `### Step N:` headings vary.
