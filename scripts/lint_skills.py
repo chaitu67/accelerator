@@ -184,6 +184,32 @@ def check_links(path, body_lines):
     return errs
 
 
+SKILLS_DIR = REPO / ".claude/skills"
+
+
+def known_skills():
+    return {d.name for d in SKILLS_DIR.iterdir() if (d / "SKILL.md").is_file()} if SKILLS_DIR.is_dir() else set()
+
+
+def check_location(path, fields, metadata):
+    """Skills live flat at .claude/skills/<name>/SKILL.md: Claude Code only discovers that depth."""
+    errs = []
+    try:
+        rel = path.relative_to(SKILLS_DIR)
+    except ValueError:
+        return errs  # template or a skill outside this repo's skills folder
+    if len(rel.parts) != 2:
+        errs.append(f"location: must be .claude/skills/<name>/SKILL.md (one level deep), found {rel}")
+    elif rel.parts[0] != fields.get("name"):
+        errs.append(f"location: folder '{rel.parts[0]}' must equal name '{fields.get('name')}'")
+    known = known_skills()
+    req = metadata.get("requires", "[]").strip("[]")
+    for r in [x.strip() for x in req.split(",") if x.strip()]:
+        if r not in known:
+            errs.append(f"metadata.requires: '{r}' is not a skill in .claude/skills/")
+    return errs
+
+
 def lint(path):
     lines = path.read_text(encoding="utf-8").splitlines()
     fields, metadata, start, errs = parse_frontmatter(lines)
@@ -192,6 +218,7 @@ def lint(path):
         e, w = check_frontmatter(fields, metadata)
         errs += e
         warns += w
+        errs += check_location(path, fields, metadata)
     body = lines[start:]
     if len(body) > BODY_MAX_LINES:
         errs.append(f"body: {len(body)} lines > {BODY_MAX_LINES}")

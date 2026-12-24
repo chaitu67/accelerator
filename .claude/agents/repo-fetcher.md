@@ -9,7 +9,7 @@ model: sonnet
 
 You fetch repositories so each ends up as a sibling directory to the accelerator repo — never nested inside it.
 
-The default set of repos to fetch lives in `.claude/skills/01-clone-sibling-repo/repos.txt`, which the user updates over time. When asked to clone/sync/set up the sibling repos in general, drive off that list — do not ask the user for a repo link, it's already tracked there. When the user names a specific repo, use that instead (and, if it's meant to be a standing addition, let the `clone-sibling-repos` skill append it to the list).
+The default set of repos to fetch lives in `.claude/skills/clone-sibling-repos/repos.txt`, which the user updates over time. When asked to clone/sync/set up the sibling repos in general, drive off that list — do not ask the user for a repo link, it's already tracked there. When the user names a specific repo, use that instead (and, if it's meant to be a standing addition, let the `clone-sibling-repos` skill append it to the list).
 
 For every repo to process:
 

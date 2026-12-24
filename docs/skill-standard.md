@@ -7,7 +7,7 @@ outputs, proof, rules.
 
 - Start every new skill from [`templates/skill/SKILL.md`](../templates/skill/SKILL.md).
 - Check it with `python3 scripts/lint_skills.py <path-to-SKILL.md>` before opening a PR.
-- The `author-accelerator-skill` skill (`.claude/skills/00-shared/0.3-author-skill/`) walks
+- The `author-accelerator-skill` skill (`.claude/skills/author-accelerator-skill/`) walks
   through both.
 
 Built on Anthropic's published guidance (platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices,
@@ -48,7 +48,12 @@ metadata:
 | Other Claude Code fields | Optional (`argument-hint`, `disable-model-invocation`, `context: fork`, …). Use only with a stated reason. | Claude Code |
 
 `metadata` is accepted and ignored by Claude Code and is portable to claude.ai and the Skills
-API, so these fields can later generate the skill registry without a second source of truth.
+API. `scripts/gen_registry.py` builds `registry/skills.yaml` and the README index from these
+fields, so there is no second source of truth.
+
+**Location.** A skill lives at `.claude/skills/<name>/SKILL.md`: one level deep, folder equal to
+`name`. Claude Code does not discover skills nested deeper. Grouping into phases is
+`metadata.layer`, not folders.
 Write `requires` as an inline list (`[a, b]`) so the linter can parse it.
 
 ## 2. Section skeleton
@@ -121,6 +126,7 @@ These go in the relevant skill's `### Always` / `### Never` whenever its `risk` 
 ```
 - [ ] Started from templates/skill/SKILL.md
 - [ ] lint_skills.py passes
+- [ ] gen_registry.py run; registry/skills.yaml and README committed
 - [ ] name: verb-object, kebab, no ordering numbers
 - [ ] description: third person, what + "Use when" + not-for, under 400 chars, no implementation detail
 - [ ] metadata layer/kind/risk/requires set honestly (risk = worst case)
@@ -138,12 +144,16 @@ These go in the relevant skill's `### Always` / `### Never` whenever its `risk` 
 ## 6. Enforcement and exceptions
 
 - `scripts/lint_skills.py` checks frontmatter, the exact section skeleton, step numbering, body
-  length, and that relative links resolve. Run it with no arguments to check the whole repo.
+  length, that relative links resolve, that the folder equals `name` one level under
+  `.claude/skills/`, and that every `requires` entry is a real skill. Run it with no arguments
+  to check the whole repo.
+- `scripts/gen_registry.py --check` fails when `registry/skills.yaml` or the README index is
+  stale.
+- CI (`.github/workflows/skills.yml`) runs both, plus `shellcheck` on skill scripts, on every PR
+  that touches skills, templates, scripts or the standard.
 - `CLAUDE.md` at the repo root makes this standard binding for every session and agent.
 - A PostToolUse hook (`.claude/settings.json` → `scripts/hooks/lint-skill-on-edit.sh`) runs the
   linter on every `SKILL.md` that Claude writes or edits and feeds any failure straight back.
 - When rewriting an existing skill, `scripts/check_preservation.py <SKILL.md>` lists every
   command, path and identifier from the previous version (git `HEAD`) that the new one lost.
-- Skills that predate this standard fail the linter until they are migrated during the
-  restructure; a new or edited skill must pass.
 - Changing the skeleton means changing this doc, the template, and the linter in the same PR.

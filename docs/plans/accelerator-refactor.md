@@ -1,6 +1,6 @@
 # Plan: accelerator refactor — skill standard, then layered structure
 
-Status: approved 2026-12-24. Step 0 and step 1 done on branch `refactor/skill-standard` (not pushed). Step 2 next.
+Status: approved 2026-12-24. Steps 0-1: PR #1 (`refactor/skill-standard`). Step 2: branch `refactor/skill-layers`, stacked on PR #1.
 
 ## Goal
 
@@ -27,7 +27,7 @@ structure, names, and wording move.
 
 ## Name and layer map
 
-The single source for the renames. Folder = `<layer>/<name>/` after step 2.
+The single source for the renames. Folder = `.claude/skills/<name>/` after step 2 (see the step 2 decision).
 
 | Today | New `name` | Layer | Kind | Risk |
 |---|---|---|---|---|
@@ -104,6 +104,17 @@ new names, a smoke test of 5 trigger prompts routes correctly.
 
 ## Step 2 — layered structure
 
+**Decision during execution (2026-12-24): flat folders, not `<layer>/<name>/`.** Claude Code only
+discovers `.claude/skills/<name>/SKILL.md`, one level deep; this session listed just the two
+skills already at that depth, so 28 of 30 skills were never invocable by name. Layer folders
+would have kept that bug. Skills are now `.claude/skills/<name>/`; the phase is `metadata.layer`,
+shown grouped in `registry/skills.yaml` and the README index. The linter enforces folder == name
+at depth one. Group READMEs moved to `docs/architecture/phases/` instead of being deleted, since
+`skill-layers.md` only summarizes them.
+
+Original plan text, for the record:
+
+
 - Move to `.claude/skills/<layer>/<name>/` per the map; delete numbered group folders and
   READMEs. Flatten `3.2.1`/`3.2.2`/`6.2.1` out of their parents.
 - Add `requires` lists to every skill's metadata (derived from today's "Before starting"
@@ -135,7 +146,7 @@ skill name outside `docs/plans/` and the rename map.
 |---|---|
 | Rewrite drops a rule or gotcha | Preservation check per skill + human diff review |
 | Renamed skills break agent routing | Agents updated in the same commit; trigger smoke test |
-| Folder depth breaks discovery | `<layer>/<name>/` is shallower than today's deepest nesting |
+| Folder depth breaks discovery | Realized: nesting already broke discovery. Flat folders + linter location check |
 | Cross-repo drift with `databricks` docs | Paired PR, merged together |
 | Subagents rewrite inconsistently | Same brief + template + linter; I review all diffs |
 
@@ -191,7 +202,19 @@ Recorded by the migration agents; none were changed in step 1.
 - **00-shared README** describes severity gating and dependency scanning that the Checkov switch
   removed (moot once the README is deleted in step 2).
 
+## Findings from step 2
+
+- **Shellcheck warnings (14), not gated.** CI gates on error level only. SC2337 (`grep -q` in a
+  pipe under `pipefail` can report a false negative) in authenticate-aws `authenticate.sh` 49-50,
+  check-cicd-prerequisites `check.sh` 42/123/131/133/135, configure-github-oidc
+  `setup-databricks-federation.sh` 158. SC2164 (`cd` without `|| exit`) in the four platform
+  `deploy.sh` files. SC2120 in authenticate-aws `aws_id`. Fix, then raise CI to `-S warning`.
+- **check-prerequisites has `requires: []`** though its checks assume `setup-local-env` ran;
+  decide whether that dependency is real.
+- **Phase docs overlap the skills.** `docs/architecture/phases/` repeats per-skill detail that the
+  migrated SKILL.md files now carry; consolidate into `skill-layers.md` in a later pass.
+
 ## Open questions
 
-1. Where is the 10.x dataset-onboarding work? Recover it before step 2, or treat it as not built?
-2. PR per step (two PRs) or one PR for the whole refactor?
+1. Where is the 10.x dataset-onboarding work? Treated as not built (default, unanswered).
+2. PR per step: done that way (default, unanswered).
