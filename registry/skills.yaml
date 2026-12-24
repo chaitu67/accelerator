@@ -6,7 +6,7 @@ skills:
     kind: bootstrap
     risk: read-only
     requires: []
-    required_by: [configure-github-oidc, create-catalog, create-volume, create-workspace, deploy-organization, manage-catalog-access, open-terraform-pr]
+    required_by: [configure-github-oidc, create-catalog, create-serverless-workspace, create-volume, create-workspace, deploy-organization, manage-catalog-access, open-terraform-pr]
     path: .claude/skills/check-cicd-prerequisites/SKILL.md
     description: "Audits, read-only, everything GitHub Actions CI/CD needs to run Terraform plan and apply for the databricks repo, and names the fix for each gap. Use when the user asks what is needed to set up CI/CD for Databricks Terraform, or before creating or trusting the pipeline. Not for checking the local Terraform toolchain and logins (use check-prerequisites)."
   - name: check-prerequisites
@@ -14,7 +14,7 @@ skills:
     kind: bootstrap
     risk: read-only
     requires: []
-    required_by: [configure-github-oidc, create-catalog, create-volume, create-workspace, manage-catalog-access, setup-remote-backend]
+    required_by: [configure-github-oidc, create-catalog, create-serverless-workspace, create-volume, create-workspace, manage-catalog-access, setup-remote-backend]
     path: .claude/skills/check-prerequisites/SKILL.md
     description: "Audits, read-only, everything needed to run terraform init, plan and apply against the databricks infrastructure project, and hands off to the matching skill for each gap. Use when the user asks what is needed to deploy Databricks infrastructure via Terraform, or before running terraform commands. Not for CI/CD readiness (use check-cicd-prerequisites)."
   - name: clone-sibling-repos
@@ -89,6 +89,14 @@ skills:
     required_by: []
     path: .claude/skills/create-cicd-workflows/SKILL.md
     description: "Scaffolds the GitHub Actions pipeline for the databricks repo's Terraform: a plan workflow on pull requests that posts the plan for review, and an apply workflow on merge to main behind a required-reviewer approval gate. Use when the CI/CD audit reports workflow files missing, or the user asks to create the pipeline files. Not for submitting a change through the pipeline (use open-terraform-pr)."
+  - name: create-serverless-workspace
+    layer: platform
+    kind: capability
+    risk: writes-infra
+    requires: [check-prerequisites, check-cicd-prerequisites]
+    required_by: []
+    path: .claude/skills/create-serverless-workspace/SKILL.md
+    description: "Provisions a serverless-only Databricks-on-AWS workspace (compute_mode SERVERLESS, no AWS resources) through Terraform, with a reviewed plan before any apply. Use when the user asks for a serverless workspace, or a workspace with no VPC, IAM role, or S3 bucket in their AWS account. Not for classic workspaces with a Databricks-managed VPC (use create-workspace)."
   - name: create-workspace
     layer: platform
     kind: capability
