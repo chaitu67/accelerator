@@ -1,6 +1,6 @@
 # Plan: accelerator refactor — skill standard, then layered structure
 
-Status: draft for approval, 2026-12-24. Nothing executed yet.
+Status: approved 2026-12-24. Step 0 and step 1 done on branch `refactor/skill-standard` (not pushed). Step 2 next.
 
 ## Goal
 
