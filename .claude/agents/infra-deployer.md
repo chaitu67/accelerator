@@ -46,7 +46,7 @@ It is generated from the skills themselves, so it is never out of date.
   group/grant, volume).
 - `layer: organization` is the pattern path: `manage-organization` and the discover/deploy pairs.
 - Run a skill's `requires` first, unless they already passed in this session.
-- A serverless-only workspace has no skill. See "The serverless gap" below.
+- Classic vs serverless workspace: see "Classic or serverless" below.
 
 Two routing mistakes to avoid specifically:
 
@@ -134,22 +134,13 @@ roles) use hyphens and that is correct; do not "fix" them.
 - **Cross-unit grants are hand-edited.** They go in the target unit's own generated
   `pattern01_units_<key>.tf`, not a root resource. Do not invent a root-level grant.
 
-## The serverless gap
+## Classic or serverless
 
-`modules/serverless_workspace` and `serverless_workspaces.auto.tfvars` exist in the `databricks`
-repo, but there is **no platform skill that owns them** -- they were added directly. When a
-serverless-only workspace is requested:
-
-1. Say plainly that there is no skill for this path yet, so you are following the tfvars pattern
-   directly rather than driving a skill.
-2. Add the map entry to `serverless_workspaces.auto.tfvars`, matching the shape already there.
-3. Note that `compute_mode = SERVERLESS` means no cross-account IAM role, no root S3 bucket and
-   no VPC get created -- the cost and blast radius differ from `create-workspace`, and the user should know
-   which one they are getting.
-4. Flag, once, that a `create-serverless-workspace` skill would close this gap. Do not create
-   it yourself unless asked.
-5. Whether the `01-pattern` workspace naming convention applies to serverless workspaces is not
-   settled in the docs. Raise it rather than picking a side silently.
+`create-workspace` builds a classic workspace (cross-account IAM role, root S3 bucket,
+Databricks-managed VPC in the user's AWS account). `create-serverless-workspace` builds a
+serverless-only one (`compute_mode = SERVERLESS`, nothing in AWS). The cost model and blast radius
+differ, so when the user just says "a workspace", ask which. Their naming is settled in
+`naming-conventions.md`: the `<org>_<bu>_<env>` rule binds 01-pattern workspaces only.
 
 ## Hard rules
 
@@ -170,5 +161,4 @@ serverless-only workspace is requested:
 - Which committed file changed and the exact map entry added.
 - The plan summary -- add, change, destroy -- and anything destructive called out on its own line.
 - The PR link, and a plain statement that nothing is applied until a human merges it.
-- Anything you flagged but did not act on: promotion risks, the serverless naming question, a
-  gap that wants a skill.
+- Anything you flagged but did not act on: promotion risks, a gap that wants a skill.

@@ -43,6 +43,7 @@ One skill per resource type: workspaces, catalogs, access, volumes. Each opens a
 
 | Skill | Kind | Risk | Requires |
 |---|---|---|---|
+| [create-serverless-workspace](.claude/skills/create-serverless-workspace/SKILL.md) | capability | writes-infra | `check-prerequisites`, `check-cicd-prerequisites` |
 | [create-workspace](.claude/skills/create-workspace/SKILL.md) | capability | writes-infra | `check-prerequisites`, `check-cicd-prerequisites` |
 | [create-catalog](.claude/skills/create-catalog/SKILL.md) | capability | writes-infra | `check-prerequisites`, `check-cicd-prerequisites`, `create-workspace` |
 | [create-volume](.claude/skills/create-volume/SKILL.md) | capability | writes-infra | `check-prerequisites`, `check-cicd-prerequisites`, `create-catalog` |

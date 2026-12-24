@@ -29,6 +29,8 @@ out of scope, and so are Unity Catalog objects inside the workspace.
 
 - The user wants a catalog, schema, or external storage location — use `create-catalog`.
 - The user wants groups or grants — use `manage-catalog-access`.
+- The user wants a serverless-only workspace (nothing created in their AWS account) — use
+  `create-serverless-workspace`.
 - The user needs a customer-managed VPC (bring-your-own VPC/subnets/security groups) — not
   implemented; see Rules.
 - The CI/CD foundation is not in place yet — run `check-cicd-prerequisites` first.
