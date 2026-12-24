@@ -1,7 +1,8 @@
 # Provisions one new Databricks-on-AWS workspace with a Databricks-managed
 # VPC (Databricks creates and manages the VPC inside this AWS account --
 # no pre-existing VPC/subnets required). Customer-managed VPC is not
-# implemented here; see SKILL.md if that's needed instead.
+# implemented here; see the create-workspace skill's SKILL.md if that's
+# needed instead.
 #
 # Uses the databricks provider's own `databricks_aws_*` data sources to
 # generate the IAM trust policy, IAM permissions policy, and S3 bucket
@@ -93,4 +94,22 @@ resource "databricks_mws_workspaces" "this" {
   storage_configuration_id = databricks_mws_storage_configurations.this.storage_configuration_id
 
   depends_on = [aws_s3_bucket_policy.root_storage, aws_iam_role_policy.cross_account]
+}
+
+# Account-admin status alone does not grant workspace access -- each principal must be
+# explicitly assigned per workspace. Declared here (instead of a manual
+# `databricks account workspace-assignment update` step) so workspace access is
+# version-controlled and PR-reviewable, same as everything else this module creates.
+data "databricks_user" "admins" {
+  for_each  = toset(var.admin_emails)
+  provider  = databricks.mws
+  user_name = each.value
+}
+
+resource "databricks_mws_permission_assignment" "admins" {
+  for_each     = toset(var.admin_emails)
+  provider     = databricks.mws
+  workspace_id = databricks_mws_workspaces.this.workspace_id
+  principal_id = data.databricks_user.admins[each.key].id
+  permissions  = ["ADMIN"]
 }
