@@ -95,6 +95,8 @@ Derive the target directory name from the repo name (strip a trailing `.git`). C
 `<parent>/<repo-name>` already exists:
 
 - Already a git checkout of the same remote: skip cloning and tell the user it's already present.
+  "Same remote" compares host, owner and repo, case-insensitively, ignoring the scheme and a
+  trailing `.git`: `https://github.com/acme/data.git` and `git@github.com:acme/data` match.
   Only run `git -C <dir> fetch` if they asked to update it.
 - Exists but isn't a matching checkout: stop and ask before doing anything — never delete or
   overwrite an existing sibling directory.
