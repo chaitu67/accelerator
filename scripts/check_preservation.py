@@ -44,10 +44,16 @@ def load_renames():
 
 RENAMES = load_renames()
 
+# Bare old skill numbers (`5.1`, `3.x`, `3.2.1`, `06`) and bare numbered group folders
+# (`03-terraform-setup`), optionally with a trailing `/` or group-README path.
+LEGACY_RE = re.compile(r"^(\d+(\.(\d+|x))*|\d\d-[a-z][a-z\-]*)(/|/README\.md)?$")
+
 
 def normalize(text):
     text = re.sub(r"\$\{?CLAUDE_SKILL_DIR\}?/", "", text)
     text = re.sub(r"(?:\.\./)*\.?/?\.claude/skills/(?:[\w.\-]+/)*([\w.\-]+)", r"\1", text)
+    # Numbered group-folder prefixes (`04-github-cicd/4.4-create-workflows`) -> the skill part.
+    text = re.sub(r"(?<![\w.\-/])\d\d-[a-z][\w\-]*/((?:\d+\.)+\d+-[\w\-]+)", r"\1", text)
     for old, new in RENAMES:
         text = re.sub(r"(?<![\w.\-])" + re.escape(old) + r"(?![\w\-])", new, text)
     return re.sub(r"\s+", " ", text).strip()
@@ -110,15 +116,20 @@ def main():
     haystack = normalize(new_path.read_text(encoding="utf-8"))
     for extra in a.also:
         haystack += " " + normalize(Path(extra).read_text(encoding="utf-8"))
-    missing = [(raw, n) for raw, n in tokens(old_text) if n not in haystack]
+    gone = [(raw, n) for raw, n in tokens(old_text) if n not in haystack]
     total = len(tokens(old_text))
+    # Old numbering carries no content of its own; the rename retires it on purpose.
+    legacy = [raw for raw, n in gone if LEGACY_RE.match(n)]
+    missing = [raw for raw, n in gone if not LEGACY_RE.match(n)]
     if missing:
         print(f"MISSING {len(missing)}/{total}  {a.new}")
-        for raw, _ in missing:
+        for raw in missing:
             print(f"   - {raw}")
-        return 1
-    print(f"KEPT {total}/{total}  {a.new}")
-    return 0
+    else:
+        print(f"KEPT {total - len(legacy)}/{total}  {a.new}")
+    if legacy:
+        print(f"   legacy numbering dropped (ok): {', '.join(legacy)}")
+    return 1 if missing else 0
 
 
 if __name__ == "__main__":

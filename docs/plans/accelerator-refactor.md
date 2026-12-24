@@ -139,6 +139,24 @@ skill name outside `docs/plans/` and the rename map.
 | Cross-repo drift with `databricks` docs | Paired PR, merged together |
 | Subagents rewrite inconsistently | Same brief + template + linter; I review all diffs |
 
+## Findings from step 1 (fix later, not behavior changes in this refactor)
+
+Recorded by the migration agents; none were changed in step 1.
+
+- **Stale names in scripts.** User-facing messages and comments in bundled scripts still use old
+  skill names (`init.sh`, `check.sh`, `authenticate.sh`, `scaffold.sh`, `scan.sh`, generated
+  `variables.tf` descriptions). Fix in step 2 alongside the path moves.
+- **check-prerequisites vs authenticate-aws profile resolution.** `check.sh` check 4 uses the
+  ambient AWS profile; `authenticate-aws` resolves `$AWS_PROFILE` → `aws_profile` in
+  `terraform.tfvars` → `default`. They can disagree when tfvars names a non-default profile.
+- **check-prerequisites tfvars.** A missing `terraform.tfvars` is only `[WARN]` in `check.sh`,
+  though the skill historically called it required.
+- **setup-local-env tool lists.** Some messages list Terraform/AWS/Databricks CLI but omit `gh`,
+  which the script does install.
+- **clone-sibling-repos remote match.** "Same remote" is undefined for https vs ssh URL forms.
+- **00-shared README** describes severity gating and dependency scanning that the Checkov switch
+  removed (moot once the README is deleted in step 2).
+
 ## Open questions
 
 1. Where is the 10.x dataset-onboarding work? Recover it before step 2, or treat it as not built?
