@@ -1,131 +1,115 @@
 ---
-name: 6.1-discover-org-structure
-description: Interview the user, one AskUserQuestion pop-up at a time (or ingest an org chart / structure document they provide), to build a structured, generic org model -- business units, lines of business, shared functional departments, and which environment tiers (dev/stg/prod) each actually needs -- and write it to databricks/docs/organization/<pattern>/<org-slug>/org-structure.yaml. Use when the user wants to design, model, or document an organization's structure as a precursor to building Databricks infrastructure for it.
+name: discover-org-structure
+description: Interviews the user one question at a time (or reads an org chart they provide) to build a generic organization model of business units, lines of business, shared departments, regions, and the environment tiers each needs. Use when the user wants to model or document an organization before building Databricks for it. Not for deciding workspaces or catalogs (use map-org-pattern).
+metadata:
+  layer: organization
+  kind: workflow
+  risk: writes-docs
+  requires: []
 ---
 
-# Discover organization structure (databricks repo)
+# Discover organization structure
 
-First skill in the `06-organization-setup` group — see [../README.md](../README.md). Produces
-the org model that `6.2-map-databricks-pattern` and `6.3-generate-deployment-plan` both build on.
+## Goal
 
-**Scope**: this skill only discovers and records structure. It does not decide anything about
-Databricks (no workspace/catalog/group naming happens here — that's `6.2`) and does not touch any
-Terraform file.
+Produce a confirmed, committed `org-structure.yaml` describing the organization: business units,
+lines of business, shared/functional departments, cloud and regions, and which environment tiers
+(`dev`/`stg`/`prod`) each unit actually needs. It only discovers and records structure: no
+Databricks workspace/catalog/group naming (that is `map-org-pattern`) and no Terraform file is
+touched. Its output feeds `map-org-pattern` and `plan-org-deployment`.
 
-## Before starting
+## When to use
 
-- Confirm `databricks/docs/naming-conventions.md` exists (from the sibling `databricks` repo) —
-  read it if you haven't in this conversation, since the environment tiers and domain vocabulary
-  this skill gathers must line up with what `6.2` will later validate against.
-- Skim `databricks/docs/organization/patterns.md` if it exists — not to pick a pattern (that's
-  `6.2`'s job, not this skill's), just so you know which org-instance folders already exist under
-  each pattern (`docs/organization/<N>-pattern/<org-slug>/`). This skill defaults to writing under
-  `databricks/docs/organization/01-pattern/<org-slug>/` (today's only defined pattern) — `6.2` may
-  relocate the whole org-slug folder into a different pattern's directory if it turns out this org
-  needs a pattern that doesn't exist yet. `<org-slug>` comes from Phase 1 item 1 (organization
-  identity) — every org gets its own subfolder, even when multiple orgs end up sharing the same
-  pattern; never write two orgs' files into one flat folder.
-- Check whether an `org-structure.yaml` for this org's slug already exists (under whichever
-  pattern folder it currently lives in). If it does, this is an **update**, not a fresh discovery:
-  show the user the current model and ask what's changing, rather than re-asking everything from
-  scratch.
+### Use when
 
-## Phase 1: Gather the org model
+- The user wants to design, model, or document an organization's structure as a precursor to
+  building Databricks infrastructure for it.
+- The user hands over an org chart, corporate-structure writeup, or pasted description to turn
+  into a model.
+- An existing org model needs updating (a structural change across the org).
 
-This is a conversation, not a form, and not a batch questionnaire either: **ask one question at a
-time, via the `AskUserQuestion` tool (a pop-up), and wait for the answer before asking the
-next.** Never send the whole list below as plain chat text in one message, and never substitute
-plain conversational text for the pop-up on any Phase 1 item — that's what makes the interview
-consistent to answer, not just less rushed. For a field with natural common choices (environment
-tiers, cloud region, a role vocabulary), offer those as the pop-up's options; for anything
-genuinely open-ended (organization name, a BU/LOB/department's actual name or slug, sensitivity
-notes), offer a couple of illustrative examples as options and rely on the tool's built-in "Other"
-free-text choice for the real answer — the interaction is still the pop-up either way. Follow up
-on each answer (plain chat is fine for a clarifying follow-up, not for the next Phase 1 item
-itself) where the shape is unclear before moving on, and don't force-fit an org that doesn't
-cleanly have all these layers.
+### Do not use when
 
-The one exception: if the user hands you a document instead (an org chart, a corporate-structure
-writeup, a pasted description), extract all of the fields below from it in one pass — that's them
-giving you everything at once, not you rushing them — but still confirm your extraction back to
-them, field by field or as one summary, before writing anything. Documents like that are often
-aspirational or illustrative, not literal, so confirm rather than transcribing blindly.
+- The org model exists and the user wants workspaces, catalogs, and groups decided — use
+  `map-org-pattern`.
+- The org is already discovered and mapped and the user wants one more business unit — use
+  `discover-business-unit` then `deploy-business-unit`.
+- The user is unsure which organization skill applies — use `manage-organization`.
 
-Ask, one at a time, in order. Note the shape: **identity first, then the full org structure (BUs,
-LOBs, shared departments, sensitivity notes), then infrastructure scope (cloud/regions/tiers), with
-environments last in one consolidated pass** — asking "which tiers does this BU need" while you're
-still discovering the BU list forces you to revisit units you've already moved past; asking it
-once, after every BU/department is already known, is simpler for both of you and is what item 9
-below is for. Structure is gathered before cloud/region/tier scope so the org's actual shape is
-settled before any infrastructure-flavored question comes up.
+## Inputs
 
-1. **Organization identity.** A short name/slug for the organization being modeled (used only as
-   a label in the YAML, never as a literal Databricks resource name — that happens in `6.2`). If
-   the user is working from a real company's public org chart as a *reference/example* for shape
-   rather than modeling that company directly, say so in the `name` field explicitly (e.g.
-   `"acme-financial (shape inspired by a public reference, not modeling a real company)"`) rather
-   than silently adopting the real name — this project's `databricks` repo is public.
-2. **The list of business units (BUs)** — just names/slugs at this point, not their environment
-   tiers yet (that's item 9). A short slug per BU (lowercase, will become a naming-convention
-   `domain` segment in `6.2` — same character rules as `docs/naming-conventions.md`'s catalog
-   `domain`: starts with a letter, lowercase alphanumeric).
-3. **For each BU in that list, one at a time**: its display name, and whether it splits into lines
-   of business (and if so, their slugs/names — not every BU needs LOB-level granularity; a small
-   BU can skip straight to schemas in `6.2`). Work through the whole BU list before moving to the
-   next item — still no environment-tier question here, that's item 9.
-4. **Shared/functional departments** that cut across BUs rather than belonging to one (e.g. a
-   platform engineering, compliance/audit, or finance team that needs read/write across multiple
-   BUs' data). Ask for the list first, then go through each one (display name, which BUs it needs
-   access across) the same one-at-a-time way as item 3 — again, no environment-tier question yet.
-   Record these separately from BUs — they get modeled as cross-cutting groups in `6.2`, not as
-   another BU.
-5. **Any stated data-sensitivity or isolation requirements** per BU/LOB/department (e.g. "this
-   unit's data must never be queryable by that unit," "this dataset has PII"). Record these
-   verbatim as flags on the relevant node — `6.2` will note where the project can enforce them
-   today (catalog/schema-level grants) versus where it can't yet (row/column-level ABAC masking is
-   reserved vocabulary in naming-conventions.md, not an implemented mechanism — say so rather than
-   promising it).
-6. **Cloud + regions in scope.** This project's `05` skills are AWS-only today (`5.1`'s module is
-   AWS-specific) — if the user describes a multi-cloud org, note that only the AWS portion is
-   buildable via this project's current skills, the rest is documentation-only. If more than one
-   region is in scope, don't stop here — which tier(s) use which region is item 8, right after
-   environment tiers are known.
-7. **Environment tiers actually in use, org-wide.** Confirm the org uses some subset of
-   `dev`/`stg`/`prod` (per naming-conventions.md) — don't assume all three; some orgs skip `stg`
-   entirely, some sandbox environments don't map to any of the three cleanly (ask how to classify
-   those rather than inventing a fourth tier).
-8. **Environment → region mapping** (only ask if item 6 named more than one region; skip this item
-   entirely for a single-region org — every tier obviously uses that one region). For each
-   environment tier from item 7, which region it deploys to. This is real, load-bearing data —
-   every workspace `6.2` maps onto later needs one concrete `aws_region`, and there is no default
-   to fall back on if this is never asked. A specific BU/department needing a *different* region
-   than this org-wide mapping is a per-unit override, captured in item 9 alongside its environment
-   tiers, not invented here.
-   - If the user mentions a **DR/failover region** for any tier (a second region alongside the
-     primary), don't assume what that means — ask specifically whether it needs a full duplicate
-     (its own catalogs too, region-qualified naming — a real scope expansion this pipeline doesn't
-     build today, since Unity Catalog metastores are region-bound: a workspace in a different
-     region can't share the primary region's catalogs) or a **workspace-only standby** (no
-     catalogs created here, ever — data replication to that region is a separate concern outside
-     `06-organization-setup`). The workspace-only shape needs no new mechanism — `01-pattern`
-     already supports a workspace with `catalogs = {}`. Record which tiers get a DR standby and
-     which region, e.g. as `dr: { region: <region>, tiers: [<tier>, ...] }` — omit entirely if no
-     DR requirement was stated.
-9. **Now, the consolidated environments pass**: with every BU and shared department already known
-   from items 2–4, go through the full list — one at a time, same as before — and confirm which
-   environment tiers *each one specifically* needs (a small internal-tools BU might only ever need
-   `dev` — don't assume the org-wide set from item 7 applies uniformly). If item 8 established more
-   than one region is in play, this is also where a unit's *region override* would come up (rare —
-   only if the user states one; don't ask "does this unit need a different region" as a matter of
-   course, that's inventing a question item 8 didn't already justify).
+### From the user
 
-Don't invent BUs, LOBs, or departments the user didn't mention.
+- **The org's structure** — the answers to the nine interview items in
+  [interview-questions.md](interview-questions.md), or a document containing them. No default:
+  never invent units.
+- **Organization slug** — names the org's subfolder `<org-slug>`; suggest a short lowercase form of
+  the name given.
 
-## Phase 2: Write the org model
+### From the repo
 
-Write (or update) `databricks/docs/organization/01-pattern/<org-slug>/org-structure.yaml` (default
-location — see "Before starting"; `6.2` may move this org's whole folder into a different
-pattern's directory once it determines which pattern actually applies):
+- `databricks/docs/naming-conventions.md` — environment tiers and domain character rules the
+  gathered vocabulary must line up with, since `map-org-pattern` later validates against it.
+- `databricks/docs/organization/patterns.md` (if it exists) — only to see which org-instance
+  folders already exist under each pattern (`docs/organization/<N>-pattern/<org-slug>/`), not to
+  pick a pattern.
+- An existing `org-structure.yaml` for this org slug, under whichever pattern folder it lives in.
+
+### From upstream skills
+
+- None.
+
+## Prerequisites
+
+- [ ] The sibling `databricks` repo is present (established by `clone-sibling-repos`) and
+  `databricks/docs/naming-conventions.md` exists; read it if not already in this conversation.
+
+## Workflow
+
+Copy this checklist and tick it off as you go:
+
+```
+- [ ] Step 1: Check for an existing model
+- [ ] Step 2: Gather the org model
+- [ ] Step 3: Write org-structure.yaml
+- [ ] Step 4: Validate
+```
+
+### Step 1: Check for an existing model
+
+Skim `databricks/docs/organization/patterns.md` (if it exists) for existing org folders. Look for
+an `org-structure.yaml` for this org's slug. If one exists, this is an **update**, not a fresh
+discovery: show the user the current model and ask what is changing rather than re-asking
+everything.
+
+### Step 2: Gather the org model
+
+Ask the items in [interview-questions.md](interview-questions.md), in order. This is a
+conversation, not a form and not a batch questionnaire:
+
+- Ask **one question at a time, via the `AskUserQuestion` tool (a pop-up)**, and wait for the
+  answer before the next. Never send the whole list as plain chat text, and never substitute plain
+  text for the pop-up on any interview item.
+- For fields with natural common choices (environment tiers, cloud region, a role vocabulary),
+  offer those as options. For open-ended fields (organization name, a BU/LOB/department's name or
+  slug, sensitivity notes), offer a couple of illustrative examples as options and rely on the
+  tool's built-in "Other" free-text choice for the real answer.
+- Follow up in plain chat where an answer's shape is unclear (fine for a clarifying follow-up, not
+  for the next interview item). Don't force-fit an org that doesn't cleanly have all these layers.
+
+**Exception — a document.** If the user hands over an org chart or structure description, extract
+every field from it in one pass, then confirm the extraction back to them (field by field or as
+one summary) before writing anything. Such documents are often aspirational or illustrative, not
+literal; confirm rather than transcribe blindly.
+
+### Step 3: Write org-structure.yaml
+
+Write (or update) `databricks/docs/organization/01-pattern/<org-slug>/org-structure.yaml`.
+`01-pattern` is the default location (the first defined pattern); `map-org-pattern` may relocate
+the org's whole folder once it decides which pattern actually applies. Every org gets its own
+subfolder, even when several orgs share a pattern; never write two orgs' files into one flat
+folder. Create `databricks/docs/organization/` if it does not exist. "Phase 1 item N" in the
+comments means interview item N.
 
 ```yaml
 organization:
@@ -165,25 +149,67 @@ shared_departments:
     sensitivity_notes: []
 ```
 
-This file is **committed, not gitignored** — none of this is secret, same as every `*.auto.tfvars`
-file `05`'s skills produce. Create `databricks/docs/organization/` if it doesn't exist yet.
+### Step 4: Validate
 
-## Constraints
+Check the written file against the answers: every stated BU, LOB, and department present and
+nothing unstated added; every unit has its own `environments` list; `environment_regions` present
+whenever `regions` has more than one entry; `dr` and `region_overrides` present only if stated.
+Show the user the final model and fix anything they correct, then re-check. Stop here — do not
+move into mapping questions.
 
-- Never asks more than one Phase 1 question in a single message, except when extracting from a
-  document the user already handed over — one question, wait for the answer, then the next.
-- Never asks a Phase 1 question as plain chat text — always via `AskUserQuestion`, even when the
-  field is open-ended (offer illustrative example options and rely on "Other" for the real
-  answer).
-- Never proceeds to `6.2`'s Databricks-mapping questions in the same breath — this skill's job
-  ends at a confirmed org model, not a resource plan.
-- Never writes a BU/LOB/department the user didn't state, and never drops one they did state for
-  being "too small to matter" — completeness here is what makes `6.2`/`6.3` trustworthy later.
-- Never adopts a real company's name as the literal `organization.name` when the user is clearly
-  using it as an illustrative reference rather than describing their own org — ask which it is if
-  unclear, per Phase 1 item 1.
-- Never silently assumes all three environment tiers apply everywhere — ask per BU/department
-  (item 9, once the full unit list is known — not interleaved into item 3/4's structure questions).
-- Never leaves `environment_regions` unset when more than one region is in scope (item 6) — every
-  workspace `6.2` maps onto later needs one concrete region, and there is no sensible default to
-  silently fall back on.
+## Outputs
+
+### Files changed
+
+- `databricks/docs/organization/01-pattern/<org-slug>/org-structure.yaml` — created or updated;
+  **committed, not gitignored** (none of it is secret, same as every `*.auto.tfvars` file the
+  platform skills produce).
+
+### Report to the user
+
+- The file path and a summary of the model: units, LOBs, shared departments, tiers per unit,
+  regions, and any DR standby.
+- Sensitivity flags that may not be enforceable yet (row/column masking).
+- Next step: `map-org-pattern`.
+
+## Verification
+
+- Read the YAML back and confirm it parses and matches the confirmed answers, unit by unit.
+
+## Rules
+
+### Always
+
+- Ask one interview item per message, via `AskUserQuestion`, even for open-ended fields.
+- Confirm a document extraction with the user before writing.
+- Ask per BU/department which environment tiers it needs, in item 9 once the full unit list is
+  known — not interleaved into the structure questions (items 3 and 4).
+- Set `environment_regions` whenever more than one region is in scope; every workspace
+  `map-org-pattern` maps later needs one concrete region, and there is no sensible default.
+- Ask whether a real company name is the user's own org or an illustrative reference.
+
+### Never
+
+- Never ask more than one interview item in a single message, except when extracting from a
+  document the user already handed over.
+- Never ask an interview item as plain chat text.
+- Never proceed to `map-org-pattern`'s Databricks-mapping questions in the same breath; this
+  skill's job ends at a confirmed org model.
+- Never write a BU/LOB/department the user didn't state, and never drop one they did state for
+  being "too small to matter".
+- Never adopt a real company's name as the literal `organization.name` when it is an illustrative
+  reference.
+- Never assume all three environment tiers apply everywhere.
+
+## Known issues
+
+- Multi-cloud orgs: only the AWS portion is buildable with this project's skills; record the rest
+  as documentation only.
+- A "DR region" is ambiguous: only a workspace-only standby is buildable; a full duplicate with
+  its own catalogs is not (Unity Catalog metastores are region-bound). Ask which is meant.
+
+## References
+
+- [interview-questions.md](interview-questions.md) — read: the nine interview items, their order,
+  and why environments come last.
+- `databricks/docs/naming-conventions.md` — read: tiers and domain character rules.

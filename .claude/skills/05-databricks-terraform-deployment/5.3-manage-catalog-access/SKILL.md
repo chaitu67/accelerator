@@ -1,177 +1,254 @@
 ---
-name: 5.3-manage-catalog-access
-description: Create Unity Catalog groups (with members) and grant them privileges on catalogs/schemas, via shared modules/group + root databricks_grants resources instantiated per-group and per-grant from committed groups.auto.tfvars and catalog_access.auto.tfvars maps -- gathers details, scaffolds (once), then deploys (plan, review, apply). Adding a group, member, or grant never requires touching CI workflow files or GitHub repo variables -- only these two committed tfvars files change. Use when the user asks to create a group, add users to a group, or grant catalog/schema access to a group.
+name: manage-catalog-access
+description: Creates account-level Databricks groups with members and grants them privileges on Unity Catalog catalogs or schemas, through Terraform with a reviewed plan before any apply. Use when the user asks to create a group, add users to a group, or grant catalog or schema access to a group. Not for creating catalogs or schemas (use create-catalog).
+metadata:
+  layer: platform
+  kind: capability
+  risk: writes-infra
+  requires: [check-prerequisites, check-cicd-prerequisites, create-workspace, create-catalog]
 ---
 
-# Manage Unity Catalog Access (databricks repo)
+# Manage catalog access
 
-Third skill in the `05-databricks-terraform-deployment` group, alongside
-[5.1-create-workspace](../5.1-create-workspace/SKILL.md) and
-[5.2-create-unity-catalog](../5.2-create-unity-catalog/SKILL.md) — see [../README.md](../README.md).
-Same standing pattern (reusable module(s) + `for_each` + committed `*.auto.tfvars`, no CI edits
-per instance), applied to Unity Catalog groups and privilege grants.
+## Goal
 
-**Scope**: creates account-level Databricks groups with members, and grants those groups
-privileges (e.g. `USE_CATALOG`, `USE_SCHEMA`, `SELECT`, `MODIFY`, `CREATE_TABLE`) on a catalog as
-a whole or on one schema within it. Does **not** create catalogs/schemas themselves (that's
-`5.2`) and does **not** grant workspace login access (see "Known gap" below).
+Create account-level Databricks groups with members, and grant those groups privileges (e.g.
+`USE_CATALOG`, `USE_SCHEMA`, `SELECT`, `MODIFY`, `CREATE_TABLE`) on a whole catalog or on one
+schema within it. It does **not** create catalogs/schemas, create account users, or grant
+workspace login access.
 
-## Key difference from `5.1`/`5.2`: two provider scopes in one skill
+## When to use
 
-- **Groups are account-scoped.** `databricks_group` and `databricks_group_member` use the
-  `databricks.mws` aliased provider (same one `5.1`'s workspace/admin-assignment resources use),
-  because group membership is an account-level concept, shared across every workspace attached to
-  this account — not a per-workspace thing.
-- **Grants are workspace-scoped**, same as `5.2`'s catalog/schema/storage-credential resources:
-  `databricks_grants` uses the plain default `databricks` provider, so it operates against
-  whichever one workspace that provider currently targets. Same gotcha as `5.2` — see its
-  SKILL.md "Key difference" section — applies here unchanged; not re-litigated in this file.
+### Use when
 
-Because of this, `deploy.sh` needs **both** an account-level OAuth login check (`5.1`'s style)
-and an ordinary workspace-level auth check (`5.2`'s style) before it can plan/apply.
+- The user asks to create a group, add users to a group, or grant catalog/schema access to a
+  group.
+- Another group, member, or grant is needed — one more entry in the committed tfvars files.
 
-## Known gap: this does not grant workspace access
+### Do not use when
 
-Being granted catalog/schema privileges does **not** by itself let someone log into or see the
-workspace in the browser/SQL Editor/notebooks — that requires a separate workspace assignment
-(same class of thing `5.1`'s `admin_emails` handles, but that path only assigns individual users
-at `ADMIN` permission, not groups at ordinary `USER` permission). This skill doesn't touch
-workspace assignment. If the group's members don't already have workspace access, say so plainly
-rather than assuming catalog grants alone make them productive — that's a distinct, not-yet-built
-capability (extending `modules/workspace`'s `admin_emails` idea to a group-based, non-admin
-assignment) worth flagging back to the user, not quietly working around.
+- The catalog or schema does not exist yet — use `create-catalog`.
+- The user needs volume privileges (`READ VOLUME`/`WRITE VOLUME`) — not built; see Known issues
+  and `create-volume`.
+- The user needs workspace login/UI access for a group — not built; see Known issues.
+- The user asks for a service-principal-membership (`sp`) or attribute/tag-based (`abac`) group —
+  only `acl`-type groups are built; say so.
 
-## Before starting
+## Inputs
 
-- Run `3.2-check-prerequisites` and `4.1-check-cicd-prerequisites` (or confirm both already
-  passed).
-- Confirm `account.auto.tfvars` exists (from `5.1-create-workspace`'s Phase 1) —
-  `databricks_account_id` is shared and reused from there, same as `5.2`.
-- Confirm at least one catalog already exists via `5.2-create-unity-catalog` — a grant needs a
-  real `catalogs.auto.tfvars` entry to point at (`modules/catalog` must already be scaffolded).
-- Confirm the same workspace-targeting question `5.2` asks has already been answered and still
-  holds (grants land against whichever workspace the default `databricks` provider currently
-  targets) — don't re-ask if `5.2` was just run in this same conversation and nothing changed.
+### From the user
 
-## Phase 1: Gather details
-
-Ask the user for these before touching any file. Groups and grants can be gathered together in
-one conversation, or a group can be created now with grants added later (or vice versa, if the
-group already exists) — same "edit the committed tfvars again" idiom as `5.1`/`5.2`.
+Ask before touching any file. Groups and grants can be gathered together, or a group now and
+grants later (or the reverse, if the group exists).
 
 **For each group:**
-- **Is this group for development or production?** Sets the entry's `environment` field
-  (`dev` | `stg` | `prod`). This determines whether the group name below is pattern-enforced.
-- **A short group slug.** For `environment = "dev"` (or `stg`), any name works — e.g.
-  `data-engineers`. For `environment = "prod"`, the name **must** follow
-  `databricks/docs/naming-conventions.md`'s group pattern:
+
+- **Environment** — sets the entry's `environment` field (`dev` | `stg` | `prod`); decides whether
+  the name is pattern-enforced. Default `dev`.
+- **Group slug** — for `environment = "dev"` (or `stg`) any name works (e.g. `data-engineers`).
+  For `environment = "prod"` it must match the group pattern
   `acl_<env>_<domain>[_<subdomain>]_<role>` (e.g. `acl_prod_analytics_reader`,
-  `acl_prod_sales_events_writer`) — enforced by a Terraform `validation` block on `var.groups`,
-  so a non-matching prod name fails at `terraform plan`, not just in this conversation. The
-  leading `acl_` is deliberate: it's a reserved vocabulary slot (alongside `sp`/`abac` for
-  not-yet-built capabilities — see the naming doc) that marks this as an object-level-grant
-  group specifically, not a stand-in for "any Databricks group." Don't silently rename what the
-  user asked for to make it compliant — show them the pattern and ask for a compliant name
-  instead.
-- **Member emails** — existing Databricks account users only; this skill doesn't create users.
-  Confirm each email is a real account user before writing it in (a typo silently fails at
-  `apply` with a "user not found" error from the `databricks_user` data source).
+  `acl_prod_sales_events_writer`) from `databricks/docs/naming-conventions.md`, enforced by a
+  Terraform `validation` block on `var.groups` at `terraform plan`. The leading `acl_` is a
+  reserved vocabulary slot (alongside `sp`/`abac`, reserved for not-yet-built capabilities)
+  marking an object-level-grant group, not "any Databricks group". Never silently rename; show the
+  pattern and ask for a compliant name.
+- **Member emails** (`member_emails`) — existing Databricks account users only. Confirm each is a
+  real account user; a typo fails at apply with a "user not found" error from the
+  `databricks_user` data source. Default: empty list.
 
 **For each grant:**
-- **Which group** (must already have an entry in `groups.auto.tfvars`, from this conversation or
-  a prior one).
-- **Which catalog** (must already have an entry in `catalogs.auto.tfvars` via `5.2`).
-- **Catalog-level or schema-level?** If schema-level, which schema (must already exist in that
-  catalog's `schemas` list).
-- **Which privileges** — common ones: `USE_CATALOG`/`USE_SCHEMA` (required just to see/traverse
-  into it), `SELECT`, `MODIFY`, `CREATE_TABLE`, `CREATE_SCHEMA` (catalog-level only). Don't guess
-  a "reasonable default" set — ask what access the group actually needs; over-granting is a real
-  security decision, not a formality.
 
-Once confirmed, write/update entries in `databricks/infrastructure/groups.auto.tfvars` and
-`databricks/infrastructure/catalog_access.auto.tfvars` (create either file if it doesn't exist
-yet — no `.example` to copy from; the shape is documented here and in `modules/group/variables.tf`
-/ root `variables.tf`'s `catalog_grants` description). Both files are **committed, not
-gitignored** — none of this data is secret (privilege names and group membership emails aren't
-credentials).
+- **Group** — must already have an entry in `groups.auto.tfvars`.
+- **Catalog** — must already have an entry in `catalogs.auto.tfvars` (via `create-catalog`).
+- **Catalog-level or schema-level** — if schema-level, which schema (must be in that catalog's
+  `schemas` list). One entry targets exactly one catalog or one schema.
+- **Privileges** — common: `USE_CATALOG`/`USE_SCHEMA` (required to see/traverse into it),
+  `SELECT`, `MODIFY`, `CREATE_TABLE`, `CREATE_SCHEMA` (catalog-level only). No default: ask what
+  access the group actually needs; over-granting is a real security decision.
 
-## Phase 2: Implement
+### From the repo
+
+- `databricks/infrastructure/account.auto.tfvars` — `databricks_account_id`, reused.
+- `databricks/infrastructure/catalogs.auto.tfvars` — catalogs and their `schemas`.
+- `databricks/infrastructure/groups.auto.tfvars`, `catalog_access.auto.tfvars` — existing entries.
+- `databricks/infrastructure/terraform.tfvars` (gitignored) — `databricks_profile`,
+  `databricks_account_profile`.
+
+### From upstream skills
+
+- `create-workspace` — `account.auto.tfvars`.
+- `create-catalog` — scaffolded `modules/catalog` and real `catalogs.auto.tfvars` entries; its
+  confirmed workspace target.
+
+## Prerequisites
+
+- [ ] `check-prerequisites` and `check-cicd-prerequisites` pass (or passed earlier in this session).
+- [ ] `account.auto.tfvars` exists (from `create-workspace`'s gather step).
+- [ ] At least one catalog exists via `create-catalog`, so `modules/catalog` is scaffolded and a
+      grant has a real `catalogs.auto.tfvars` entry to point at.
+- [ ] The workspace-targeting question `create-catalog` asks has been answered and still holds —
+      grants land in whichever workspace the default `databricks` provider targets. Do not re-ask
+      if it was confirmed earlier in this conversation and nothing changed; otherwise follow
+      [default-provider-target.md](../../../../docs/known-issues/default-provider-target.md).
+- [ ] An account admin is available for the account-level login (group creation is account-level).
+
+## Workflow
+
+Copy this checklist and tick it off as you go:
 
 ```
-bash .claude/skills/05-databricks-terraform-deployment/5.3-manage-catalog-access/implement.sh
+- [ ] Step 1: Gather details and write the tfvars entries
+- [ ] Step 2: Scaffold the module and grants
+- [ ] Step 3: Plan
+- [ ] Step 4: Apply after review
+- [ ] Step 5: Validate
 ```
 
-Idempotent — scaffolds `modules/group/{versions,variables,main,outputs}.tf`, root `groups.tf`
-(the group `for_each` module block), root `catalog_access.tf` (the `databricks_grants` `for_each`
+Same standing pattern (reusable module + `for_each` + committed `*.auto.tfvars`, no CI edits per
+instance), with **two provider scopes in one skill**:
+
+- **Groups are account-scoped.** `databricks_group` and `databricks_group_member` use the
+  `databricks.mws` aliased provider (same as `create-workspace`'s workspace/admin-assignment
+  resources): group membership is account-level, shared across every workspace in the account.
+- **Grants are workspace-scoped.** `databricks_grants` uses the plain default `databricks`
+  provider, so it acts on whichever one workspace that provider targets — the same gotcha as
+  `create-catalog`.
+
+### Step 1: Gather details and write the tfvars entries
+
+Collect and confirm the inputs. Write/update entries in
+`databricks/infrastructure/groups.auto.tfvars` and
+`databricks/infrastructure/catalog_access.auto.tfvars` (create either if missing; no `.example` —
+the shape is in `modules/group/variables.tf` and root `variables.tf`'s `catalog_grants`
+description). A group needing both catalog-level and schema-level privileges gets two separate
+`catalog_grants` entries, because `databricks_grants` takes exactly one securable argument. Both
+files are committed, not gitignored: privilege names and member emails are not credentials.
+
+### Step 2: Scaffold the module and grants
+
+Run exactly:
+
+```
+bash ${CLAUDE_SKILL_DIR}/implement.sh
+```
+
+Idempotent: scaffolds `modules/group/{versions,variables,main,outputs}.tf`, root `groups.tf` (the
+group `for_each` module block), root `catalog_access.tf` (the `databricks_grants` `for_each`
 resources), the `groups`/`catalog_grants` variables in `variables.tf`, and a `group_names` output
-in `outputs.tf`. Never overwrites a file that already exists, so **after the first run, this step
-is a no-op** — adding group #2 or grant #2+ only means editing the committed tfvars files.
+in `outputs.tf`. Never overwrites an existing file, so after the first run it is a no-op (confirm
+"Nothing to do"). Writes only generic definitions, never real values.
 
-Requires `modules/catalog/main.tf` to already exist (errors out with a pointer to
-`5.2-create-unity-catalog` if not) — `catalog_access.tf`'s grants reference `module.catalog[...]`
-outputs directly.
+It errors out if `modules/catalog/main.tf` is missing (pointing to `create-catalog`):
+`catalog_access.tf`'s grants reference `module.catalog[...]` outputs directly.
 
-## Phase 3: Deploy
+### Step 3: Plan
 
-Same two options as `5.1`/`5.2`, same discipline (never auto-apply, human reviews the plan
-first):
+Default — **A. Through the CI/CD pipeline.** Commit what Step 2 scaffolded (first run only) plus
+the `groups.auto.tfvars`/`catalog_access.auto.tfvars` edits, branch, push, open a PR
+(`open-terraform-pr`). `terraform-plan.yml` posts the plan. No repo-variable or workflow change.
 
-**A. Through the CI/CD pipeline** — commit whatever Phase 2 scaffolded (first run only) plus the
-Phase 1 edits to `groups.auto.tfvars`/`catalog_access.auto.tfvars`, push, open a PR.
-`terraform-plan.yml` posts the plan automatically — no repo-variable or workflow changes needed.
-Merging triggers `terraform-apply.yml`.
-
-**B. Directly, from this machine**:
+Escape hatch — **B. Locally**, for a fast plan-review loop:
 
 ```
-bash .claude/skills/05-databricks-terraform-deployment/5.3-manage-catalog-access/deploy.sh plan
+bash ${CLAUDE_SKILL_DIR}/deploy.sh plan
 ```
 
-Checks **both** account-level Databricks auth (triggers the same
-`databricks auth login --host https://accounts.cloud.databricks.com ...` dance as `5.1`'s
-deploy.sh if not already logged in — an ACCOUNT ADMIN must do this, since group creation is an
-account-level operation) **and** ordinary workspace-level auth (`3.2.2-authenticate-databricks`,
-same as `5.2`), then `terraform init` + `plan -out=tfplan`. Show the plan to the user and get
-explicit confirmation. Once confirmed:
+It checks **both** auth scopes: account-level (if not logged in, runs
+`databricks auth login --host https://accounts.cloud.databricks.com ...` — an ACCOUNT ADMIN must
+do this) **and** ordinary workspace-level (`authenticate-databricks`), then runs `terraform init` +
+`plan -out=tfplan`.
+
+Show the plan to the user, with destroys called out. If plan fails, fix the entries and re-plan.
+
+### Step 4: Apply after review
+
+Get explicit confirmation — these are real access changes (no billed AWS resources). Never
+auto-apply.
+
+- **A.** Merge the PR; `terraform-apply.yml` applies.
+- **B.** Only if the user explicitly overrides the repo's never-apply-locally rule:
 
 ```
-bash .claude/skills/05-databricks-terraform-deployment/5.3-manage-catalog-access/deploy.sh apply
+bash ${CLAUDE_SKILL_DIR}/deploy.sh apply
 ```
 
-Applies exactly the reviewed `tfplan`, then prints `group_names` (map keyed by each group's
-slug) along with every other output already defined.
+It applies exactly the reviewed `tfplan`, then prints `group_names` and every other output.
 
-## Adding group/grant #2 and beyond
+### Step 5: Validate
 
-Once the module exists (Phase 2 has run once), adding another group or grant is: Phase 1's
-conversation again, add a new entry to the already-existing `groups.auto.tfvars` and/or
-`catalog_access.auto.tfvars`, then Phase 3 as usual. `implement.sh` has nothing left to do
-(confirm it reports "Nothing to do"). No `.github/workflows/*.yml` edit and no `gh variable set`
-at any point, for any number of groups or grants.
+Read back state (see Verification). If the apply failed (e.g. "user not found"), fix the entry
+and return to Step 3. Tell the user plainly if members still lack workspace access.
 
-## Constraints
+**Adding group/grant #2 and beyond:** Step 1 again, new entries in the existing
+`groups.auto.tfvars` and/or `catalog_access.auto.tfvars`, Step 2 reports "Nothing to do", then
+Steps 3–5. No `.github/workflows/*.yml` edit and no `gh variable set`, for any number of groups or
+grants.
 
-- Never grants workspace login/UI access — see "Known gap" above. Say so rather than assuming a
-  catalog grant is sufficient for someone to actually use the workspace.
-- Never creates Databricks account users — `member_emails` in `groups.auto.tfvars` must already
-  be real account users; this skill only looks them up (via the `databricks_user` data source),
-  never provisions them.
-- Never applies without a human-reviewed `plan` step first, whether local (`deploy.sh apply`
-  hard-refuses without a saved `tfplan`) or via the pipeline.
-- Never guesses which privileges a group needs — always ask explicitly in Phase 1; don't default
-  to a broad set (e.g. `ALL_PRIVILEGES`) "to be safe."
-- Never guesses which workspace grants land in — same rule as `5.2`, not re-derived here.
-- `implement.sh` never overwrites existing files and never writes real per-group/per-grant values
-  — those only ever go into the committed `groups.auto.tfvars` / `catalog_access.auto.tfvars`,
-  directly, per Phase 1.
-- Each `catalog_grants` entry targets exactly one catalog or one schema (never both at once) —
-  `databricks_grants` takes exactly one securable argument; a group needing both catalog-level
-  and schema-level privileges gets two separate map entries.
-- Never accepts a non-compliant name for a `prod` group and proceeds anyway — the Terraform
-  `validation` block on `var.groups` will reject it at `plan` time regardless. See
-  `databricks/docs/naming-conventions.md`.
-- Never repurposes the `sp`/`abac` naming-convention prefixes as if they were implemented — they
-  are reserved vocabulary only. If a user asks for a service-principal-membership group or an
-  attribute/tag-based access group, say plainly that this skill only builds `acl`-type (human,
-  object-level-grant) groups today, rather than forcing the request through `modules/group` as a
-  workaround.
+## Outputs
+
+### Files changed
+
+- `databricks/infrastructure/groups.auto.tfvars` — group entries; committed.
+- `databricks/infrastructure/catalog_access.auto.tfvars` — grant entries; committed.
+- First run only: `modules/group/*.tf`, `groups.tf`, `catalog_access.tf`, `variables.tf`,
+  `outputs.tf`; committed.
+- `databricks/infrastructure/tfplan` — local plan file (option B); deleted after apply.
+
+### Report to the user
+
+- PR link (option A) or plan summary, with destroys on their own line.
+- After apply: `group_names` (map keyed by group slug) and the grants applied.
+- Whether members already have workspace access; if not, that it is a separate, unbuilt step.
+
+## Verification
+
+- `terraform output group_names` shows the new group slug.
+- `terraform state list` includes the `databricks_grants` resource for each new
+  `catalog_grants` entry.
+
+## Rules
+
+### Always
+
+- Terraform reaches real infra only through a PR and CI; show the plan and get explicit approval.
+- Apply only from a reviewed plan (`deploy.sh apply` hard-refuses without a saved `tfplan`).
+- Ask explicitly which privileges a group needs.
+- Confirm the workspace target, as `create-catalog` does.
+- Follow `databricks/docs/naming-conventions.md`; for a `prod` group, require a compliant name.
+- Keep one resource type per PR; use generic example names (`sales`, `finance`, `analytics`).
+- Add groups and grants as committed `*.auto.tfvars` entries only.
+
+### Never
+
+- Never apply locally (`deploy.sh apply`) unless the user explicitly overrides the repo rule in
+  those words; never auto-apply; never `terraform destroy` unless asked in those words.
+- Never claim a catalog grant gives workspace login/UI access.
+- Never create Databricks account users — `member_emails` are only looked up via the
+  `databricks_user` data source.
+- Never default to a broad privilege set (e.g. `ALL_PRIVILEGES`) "to be safe".
+- Never guess which workspace grants land in.
+- Never target both a catalog and a schema in one `catalog_grants` entry.
+- Never accept a non-compliant `prod` group name and proceed — the `validation` block rejects it
+  at plan anyway.
+- Never repurpose the `sp`/`abac` prefixes as if implemented, or force such requests through
+  `modules/group`.
+- Never let `implement.sh` overwrite files or write real per-group/per-grant values.
+
+## Known issues
+
+- **Does not grant workspace access.** Catalog/schema privileges do not let anyone log into or
+  see the workspace (browser, SQL Editor, notebooks); that needs a separate workspace assignment.
+  `create-workspace`'s `admin_emails` only assigns individual users at `ADMIN`, not groups at
+  `USER`. A group-based, non-admin assignment (extending `modules/workspace`'s `admin_emails`
+  idea) is not built — flag it rather than working around it.
+- **Silent wrong-workspace target** for grants — see
+  [default-provider-target.md](../../../../docs/known-issues/default-provider-target.md).
+- **Account-level login fails** — most likely the user is not an account admin.
+
+## References
+
+- `${CLAUDE_SKILL_DIR}/implement.sh` — execute: scaffolds `modules/group`, `groups.tf`, `catalog_access.tf`.
+- `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (account + workspace auth, saved plan) and `apply` (reviewed plan only).
+- [`docs/known-issues/default-provider-target.md`](../../../../docs/known-issues/default-provider-target.md) — read: workspace targeting.
+- `databricks/docs/naming-conventions.md` — read: group naming pattern and type vocabulary (sibling repo).

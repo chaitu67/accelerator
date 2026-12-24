@@ -1,55 +1,138 @@
 ---
-name: 3.1-scaffold-infrastructure
-description: Create (or reuse, if present) an infrastructure/ Terraform project inside the sibling databricks repo, scaffolded for deploying Databricks-related infrastructure on AWS. Use whenever the user asks to set up, initialize, or scaffold Databricks infrastructure-as-code, or before adding Terraform resources for Databricks in the databricks repo.
+name: scaffold-infrastructure
+description: Creates, or reuses if present, the Terraform project in the sibling databricks repo, scaffolded for deploying Databricks infrastructure on AWS. Use when the user asks to set up, initialize, or scaffold Databricks infrastructure-as-code, or before adding Terraform resources for Databricks. Not for checking the environment can run it (use check-prerequisites).
+metadata:
+  layer: foundation
+  kind: bootstrap
+  risk: writes-code
+  requires: [clone-sibling-repos]
 ---
 
-# Scaffold Infrastructure (databricks repo)
+# Scaffold the infrastructure Terraform project
 
-First skill in the `03-terraform-setup` group — see [../README.md](../README.md) for the group
-convention. Skills in this group implement things directly inside the sibling `databricks`
-repo rather than in `accelerator` itself. This one creates the `infrastructure/` Terraform
-project that later `3.x` skills add resources to.
+## Goal
 
-## What it does
+Create `databricks/infrastructure/` as a Terraform project scaffold (provider config, variables,
+empty main/outputs) inside the sibling `databricks` repo, only if it does not already exist; an
+existing one is reused untouched. It never runs `terraform init`/`plan`/`apply` and creates no
+cloud resources.
 
-- Locates the `databricks` repo as a sibling of `accelerator` (same parent directory).
-- Creates `databricks/infrastructure/` as a Terraform project scaffold — provider config,
-  variables, empty main/outputs — **only if it doesn't already exist**.
-- If `infrastructure/` already exists, it is left completely untouched and reused as-is.
-  This skill never overwrites or regenerates an existing scaffold.
+## When to use
 
-## Running it
+### Use when
+
+- The user asks to set up, initialize, or scaffold Databricks infrastructure-as-code.
+- Terraform resources for Databricks are about to be added to the `databricks` repo and
+  `infrastructure/` does not exist yet.
+- `check-prerequisites` reports the scaffold missing.
+
+### Do not use when
+
+- The scaffold exists and the question is whether terraform can run against it — use
+  `check-prerequisites` instead.
+- The user wants real Databricks/AWS infrastructure created — that is a later deployment skill
+  (for example `create-workspace`), run after CI/CD is set up.
+- The `accelerator` repo's own tooling needs setting up — use `setup-local-env` instead.
+
+## Inputs
+
+### From the user
+
+- None.
+
+### From the repo
+
+- The `databricks` repo as a sibling of `accelerator` (same parent directory), located by the
+  script from the accelerator repo root (`git rev-parse --show-toplevel`).
+
+### From upstream skills
+
+- `clone-sibling-repos` — the cloned `databricks` repo.
+
+## Prerequisites
+
+- [ ] The `databricks` repo is cloned next to `accelerator` — established by `clone-sibling-repos`.
+
+## Workflow
+
+Copy this checklist and tick it off as you go:
 
 ```
-bash .claude/skills/03-terraform-setup/3.1-scaffold-infrastructure/init.sh
+- [ ] Step 1: Run the scaffold script
+- [ ] Step 2: Validate the scaffold
 ```
 
-Resolves the accelerator repo root itself (via `git rev-parse --show-toplevel`), so it works
-regardless of the caller's cwd. Requires the `databricks` sibling repo to already be cloned —
-the script errors out with instructions to run `01-clone-sibling-repo` first if it's missing.
+### Step 1: Run the scaffold script
 
-## Scaffold contents
+Execute exactly:
 
-- `versions.tf` — Terraform version constraint plus required providers:
-  `databricks/databricks` and `hashicorp/aws`.
+```
+bash ${CLAUDE_SKILL_DIR}/init.sh
+```
+
+It resolves the accelerator repo root itself (via `git rev-parse --show-toplevel`), so it works
+from any cwd.
+
+- `databricks` repo missing: the script errors out with instructions to run `clone-sibling-repos`
+  first. Run that skill, then rerun this step.
+- `infrastructure/` already exists: the script leaves it completely untouched, reports the
+  existing path, and exits. This is a no-op; go to Step 2.
+- Otherwise it creates the files listed under Outputs.
+
+### Step 2: Validate the scaffold
+
+Confirm `databricks/infrastructure/` contains every file listed under Outputs. If any is missing
+on a fresh scaffold, report it; do not hand-write or regenerate the scaffold.
+
+## Outputs
+
+### Files changed
+
+Created in `databricks/infrastructure/` only when the directory did not exist:
+
+- `versions.tf` — Terraform version constraint plus required providers: `databricks/databricks`
+  and `hashicorp/aws`.
 - `providers.tf` — AWS and Databricks provider blocks, configured from variables.
-- `variables.tf` — `aws_region`, `aws_profile`, `databricks_profile` (default `"DEFAULT"` —
-  the OAuth profile `3.2.2-authenticate-databricks` sets up), plus optional
+- `variables.tf` — `aws_region`, `aws_profile`, `databricks_profile` (default `"DEFAULT"`, the
+  OAuth profile `authenticate-databricks` sets up), plus optional
   `databricks_host`/`databricks_token` (both default `null`) to override with PAT auth instead.
-- `main.tf` / `outputs.tf` — empty, for later `3.x` skills to add resources/outputs to.
-- `backend.tf` — commented-out S3 remote backend example. State is **local for now**;
-  when ready to move to a remote backend, fill in the values and run
-  `terraform init -migrate-state`.
+- `main.tf` / `outputs.tf` — empty, for later skills to add resources/outputs to.
+- `backend.tf` — commented-out S3 remote backend example. State is local for now; when ready to
+  move to a remote backend, fill in the values and run `terraform init -migrate-state`.
 - `terraform.tfvars.example` — example non-secret values to copy to `terraform.tfvars`.
 - `.gitignore` — standard Terraform ignores (state files, `.terraform/`, `terraform.tfvars`).
 
-## Constraints
+### Report to the user
 
-- Never overwrites, deletes, or regenerates an existing `infrastructure/` directory — if
-  it's already there, this skill is a no-op that just reports the existing path.
-- Never runs `terraform init`/`plan`/`apply` itself — scaffolding only. Applying
-  infrastructure is a separate, deliberate action the user takes.
-- Targets AWS specifically (the project already provisions boto3 and the AWS CLI via
-  `02-setup-local-env`) — not cloud-agnostic.
-- Never commits secrets — `databricks_token` has no default and `terraform.tfvars` is
-  gitignored.
+- The `infrastructure/` path, and whether it was created or reused as-is.
+- Next step: copy `terraform.tfvars.example` to `terraform.tfvars`, then run
+  `check-prerequisites`.
+
+## Verification
+
+- `ls databricks/infrastructure/` shows `versions.tf`, `providers.tf`, `variables.tf`, `main.tf`,
+  `outputs.tf`, `backend.tf`, `terraform.tfvars.example`, `.gitignore`.
+- `databricks/infrastructure/.gitignore` lists `terraform.tfvars`.
+
+## Rules
+
+### Always
+
+- Target AWS specifically (the project already provisions boto3 and the AWS CLI via
+  `setup-local-env`); the scaffold is not cloud-agnostic.
+- Leave applying infrastructure to a separate, deliberate action the user takes.
+
+### Never
+
+- Never overwrite, delete, or regenerate an existing `infrastructure/` directory.
+- Never run `terraform init`/`plan`/`apply` — scaffolding only.
+- Never commit secrets: `databricks_token` has no default and `terraform.tfvars` is gitignored.
+
+## Known issues
+
+- None.
+
+## References
+
+- `${CLAUDE_SKILL_DIR}/init.sh` — execute: the idempotent scaffold script; read it for the exact
+  file contents it writes.

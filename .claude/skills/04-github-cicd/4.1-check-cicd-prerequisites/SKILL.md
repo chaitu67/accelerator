@@ -1,64 +1,154 @@
 ---
-name: 4.1-check-cicd-prerequisites
-description: Audit everything required for GitHub Actions CI/CD to run terraform plan/apply against the databricks/infrastructure project - gh CLI authenticated, remote Terraform backend (S3 + DynamoDB), AWS OIDC provider/role for GitHub Actions, required repo secrets/variables, existing workflow files. Read-only, fixes nothing itself. Use whenever the user asks what's needed to set up CI/CD for Databricks Terraform, or before creating GitHub Actions workflows, to confirm the environment is actually ready.
+name: check-cicd-prerequisites
+description: Audits, read-only, everything GitHub Actions CI/CD needs to run Terraform plan and apply for the databricks repo, and names the fix for each gap. Use when the user asks what is needed to set up CI/CD for Databricks Terraform, or before creating or trusting the pipeline. Not for checking the local Terraform toolchain and logins (use check-prerequisites).
+metadata:
+  layer: foundation
+  kind: bootstrap
+  risk: read-only
+  requires: []
 ---
 
-# Check CI/CD Prerequisites (databricks repo)
+# Check CI/CD prerequisites
 
-First skill in the `04-github-cicd` group — see [../README.md](../README.md) for the group
-convention and why each prerequisite exists. Mirrors `3.2-check-prerequisites`'s role in the
-`03-terraform-setup` group: a single read-only pass over everything CI/CD needs, each with
-the exact fix when it's missing.
+## Goal
 
-## What it checks
+Run one read-only pass over everything GitHub Actions CI/CD needs for the `databricks/infrastructure`
+Terraform project and name the exact fix for each gap. It mirrors `check-prerequisites` for the
+CI/CD layer and never installs, configures, writes, or authenticates anything itself.
 
-1. **`03-terraform-setup` prerequisites** — delegates to `3.2-check-prerequisites`'s
-   `check.sh` first. CI/CD can't be ready if the base Terraform setup isn't.
-2. **GitHub remote** — `databricks/infrastructure`'s repo has a GitHub `origin` remote (not
-   another host); reports the `owner/repo` this group's skills will target.
+## When to use
+
+### Use when
+
+- The user asks what is needed to set up CI/CD for Databricks Terraform.
+- Before `create-cicd-workflows`, to confirm the environment is actually ready.
+- After each of `setup-remote-backend`, `configure-github-oidc`, `create-cicd-workflows`, to
+  confirm the gap closed.
+
+### Do not use when
+
+- Only the local Terraform setup (CLIs, AWS/Databricks auth, `terraform.tfvars`) is in
+  question — use `check-prerequisites` instead.
+- The user wants a gap fixed — run the skill this check names.
+
+## Inputs
+
+### From the user
+
+- None.
+
+### From the repo
+
+- `databricks/infrastructure/backend.tf` — whether an active `backend "s3"` block exists.
+- The `databricks` repo's `origin` remote — the GitHub `owner/repo` to audit.
+- `.github/workflows/terraform-plan.yml`, `.github/workflows/terraform-apply.yml` in the
+  `databricks` repo — whether they exist.
+
+### From upstream skills
+
+- None.
+
+## Prerequisites
+
+- [ ] Run from inside the accelerator repo, or anywhere: the script resolves the accelerator repo
+      root itself (via `git rev-parse --show-toplevel`), so it works regardless of the caller's cwd.
+
+## Workflow
+
+Copy this checklist and tick it off as you go:
+
+```
+- [ ] Step 1: Run the audit
+- [ ] Step 2: Route each gap to its fix
+- [ ] Step 3: Re-run until green
+```
+
+### Step 1: Run the audit
+
+Execute:
+
+```
+bash ${CLAUDE_SKILL_DIR}/check.sh
+```
+
+It prints `[OK]` / `[WARN]` / `[MISSING]` per item and exits non-zero if anything required is
+missing. It checks, in order:
+
+1. **Base Terraform prerequisites** — delegates to `check-prerequisites`'s `check.sh` first;
+   CI/CD can't be ready if the base Terraform setup isn't.
+2. **GitHub remote** — the `databricks` repo has a GitHub `origin` remote (not another host);
+   reports the `owner/repo` the CI/CD skills will target.
 3. **`gh` CLI** — installed and authenticated (`gh auth status`).
 4. **Remote Terraform backend** — `backend.tf` has an active (uncommented) `backend "s3"` block,
-   not the local-state default `3.1-scaffold-infrastructure` leaves in place.
+   not the local-state default `scaffold-infrastructure` leaves in place.
 5. **AWS OIDC provider + role** — an IAM OIDC identity provider for
-   `token.actions.githubusercontent.com` exists in the AWS account, and an IAM role trusting
-   this specific `owner/repo` exists.
+   `token.actions.githubusercontent.com` exists in the AWS account, and an IAM role trusting this
+   specific `owner/repo` exists.
 6. **GitHub repo variables/secrets** — `AWS_ROLE_TO_ASSUME` and `AWS_REGION` set as repo
    variables; a Databricks credential (`DATABRICKS_TOKEN` or
-   `DATABRICKS_CLIENT_ID`/`DATABRICKS_CLIENT_SECRET`) set as repo secret(s).
+   `DATABRICKS_CLIENT_ID`/`DATABRICKS_CLIENT_SECRET`) set (see Known issues for which is a
+   variable and which a secret).
 7. **Workflow files** — `.github/workflows/terraform-plan.yml` and
    `.github/workflows/terraform-apply.yml` present in the `databricks` repo.
 
-## Running it
+### Step 2: Route each gap to its fix
 
-```
-bash .claude/skills/04-github-cicd/4.1-check-cicd-prerequisites/check.sh
-```
+Each `[MISSING]` line names the fix:
 
-Resolves the accelerator repo root itself (via `git rev-parse --show-toplevel`), so it works
-regardless of the caller's cwd. Prints `[OK]` / `[WARN]` / `[MISSING]` per item and exits
-non-zero if anything required is missing.
-
-## When a check fails
-
-Each `[MISSING]` line names the fix directly:
-
-- Base Terraform prerequisites missing → run `3.2-check-prerequisites` (it names the specific
-  sub-fix).
-- `gh` not installed → run `02-setup-local-env`.
+- Base Terraform prerequisites missing → run `check-prerequisites` (it names the specific sub-fix).
+- `gh` not installed → run `setup-local-env`.
 - `gh` not authenticated → `gh auth login` (interactive; the check prints this, doesn't run it).
-- Local backend still in use → run `4.2-setup-remote-backend`.
-- OIDC provider/role missing → run `4.3-configure-github-oidc`.
-- Repo variables/secrets missing → run `4.3-configure-github-oidc` (variables) — it also prints
-  the exact `gh secret set` command for the Databricks credential, since that step needs a
-  human to supply the actual secret value.
-- Workflow files missing → run `4.4-create-workflows`.
+- Local backend still in use → run `setup-remote-backend`.
+- OIDC provider/role missing → run `configure-github-oidc`.
+- Repo variables/secrets missing → run `configure-github-oidc` (variables); it also prints the
+  exact `gh secret set` command for the Databricks credential, since that step needs a human to
+  supply the actual secret value.
+- Workflow files missing → run `create-cicd-workflows`.
 
-Re-run this check after each fix to confirm the gap is closed before moving on.
+Run order for the fixes: `setup-remote-backend` / `configure-github-oidc` first, then
+`create-cicd-workflows` last — its workflow files assume the backend and OIDC role already exist.
 
-## Constraints
+### Step 3: Re-run until green
 
-- Read-only: never installs, configures, writes, or authenticates anything. It only reports
-  gaps and names the fix.
-- Never prints or logs the contents of a GitHub secret or AWS credential — only confirms a
-  secret/variable's *name* is set, never its value (`gh secret list` doesn't expose values by
-  design; this script relies on that rather than trying to read them).
+Re-run `bash ${CLAUDE_SKILL_DIR}/check.sh` after each fix to confirm the gap is closed before
+moving on. When it is all green, move on to `create-workspace`, the first skill that creates real
+infrastructure; from then on every Terraform change goes through `open-terraform-pr`.
+
+## Outputs
+
+### Files changed
+
+- None.
+
+### Report to the user
+
+- The `owner/repo` audited and each item's `[OK]` / `[WARN]` / `[MISSING]` status.
+- For each `[MISSING]` item, the skill or command that fixes it, in run order.
+
+## Verification
+
+- `check.sh` exits 0 and prints no `[MISSING]` line.
+
+## Rules
+
+### Always
+
+- Report only; name the fix for every gap.
+- Confirm only that a secret/variable's *name* is set.
+
+### Never
+
+- Never install, configure, write, or authenticate anything.
+- Never print or log the contents of a GitHub secret or AWS credential. `gh secret list` doesn't
+  expose values by design; the script relies on that rather than trying to read them.
+
+## Known issues
+
+- Credential check detail: the script accepts `DATABRICKS_CLIENT_ID` as a repo **variable** alone
+  (federated, no secret), `DATABRICKS_CLIENT_ID` variable plus `DATABRICKS_CLIENT_SECRET` secret
+  (OAuth M2M), or a `DATABRICKS_TOKEN` secret (PAT).
+
+## References
+
+- `${CLAUDE_SKILL_DIR}/check.sh` — execute: the read-only audit; prints `[OK]`/`[WARN]`/`[MISSING]`
+  and exits non-zero on any required gap.

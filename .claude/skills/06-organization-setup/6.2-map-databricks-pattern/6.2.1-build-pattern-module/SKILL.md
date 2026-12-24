@@ -1,158 +1,252 @@
 ---
-name: 6.2.1-build-pattern-module
-description: Define and scaffold a brand-new organization pattern -- its docs/organization/<NN>-pattern/pattern-definition.md, its reusable Terraform module(s) under infrastructure/modules/organization/<NN>-pattern/, and (if it needs per-unit dedicated workspaces) its provider-scaffold script and root variables -- then validate via terraform validate/plan with a throwaway unit and register it in docs/organization/patterns.md. Never applies Terraform. Use when 6.2-map-databricks-pattern determines an org's needs don't fit any pattern already listed in patterns.md.
+name: build-pattern-module
+description: Defines and builds a new reusable organization pattern (its definition doc, Terraform module, and per-unit scaffolding when units need dedicated workspaces), validates it with throwaway data, and registers it in the pattern registry. Use when map-org-pattern finds that no existing pattern fits an org's needs. Not for mapping an org onto an existing pattern (use map-org-pattern).
+metadata:
+  layer: organization
+  kind: workflow
+  risk: writes-code
+  requires: []
 ---
 
-# Build pattern module (databricks repo)
+# Build a pattern module
 
-Nested sub-skill of `6.2-map-databricks-pattern` — see [../SKILL.md](../SKILL.md) and
-[../../README.md](../../README.md). Invoked only when Phase 1 of `6.2` determines no existing
-pattern fits the org being mapped. Produces a new, reusable pattern — not tied to any one org —
-that `6.2` (this org, and any future one with a similar shape) can then map onto.
+## Goal
 
-**Scope**: this skill defines and builds the pattern's *mechanism* (docs + Terraform module +
-scaffolding). It never creates a specific organization unit's data, never edits any org's
-`org-structure.yaml`/mapping doc, and never applies Terraform.
+Produce a new, reusable pattern — not tied to any one org — that `map-org-pattern` (for this org
+and any future one with a similar shape) can map onto: its `pattern-definition.md`, its Terraform
+module(s), any scaffolding, validated and registered in `patterns.md`. It builds the pattern's
+*mechanism* only: it never creates a specific organization unit's data, never edits any org's
+`org-structure.yaml` or mapping doc, and never applies Terraform.
 
-## Naming: folder vs. identifier
+## When to use
 
-Every pattern has **two spellings** of its name (see `docs/organization/patterns.md`'s own
-naming-convention note) — never conflate them:
+### Use when
+
+- `map-org-pattern` determined that no pattern in `docs/organization/patterns.md` fits the org
+  being mapped.
+
+### Do not use when
+
+- An existing pattern fits — map onto it with `map-org-pattern`.
+- The request is to add a unit to an existing pattern — use `deploy-organization` or
+  `discover-business-unit` then `deploy-business-unit`.
+- The request is a standalone workspace or catalog outside any pattern — use `create-workspace` or
+  `create-catalog`.
+
+## Inputs
+
+### From the user
+
+- **Workspace strategy** — dedicated workspace per unit, or units sharing a workspace; decides
+  whether a per-unit provider and scaffold script are needed. No default: ask.
+- **Catalog/schema granularity** — LOB as catalog (like `01-pattern`), schema in a shared catalog,
+  or other; and the schema/medallion layout. Suggest `01-pattern`'s shape.
+- **Group/grant shape** — `reader`/`writer`/`owner` triad or a different role vocabulary, plus any
+  cross-unit access needs. Suggest the triad.
+- **Anything beyond workspace/catalog/group/grant** — volumes or a primitive no pattern uses yet.
+- **Per-unit provider wiring** (dedicated-workspace patterns only) — self-contained or
+  root-declared; default self-contained.
+
+### From the repo
+
+- `docs/organization/patterns.md` (in the `databricks` repo) — the registry, including its
+  folder-vs-identifier naming note, and the highest existing pattern number.
+- Every existing `docs/organization/<NN>-pattern/pattern-definition.md` and its Terraform module,
+  e.g. `modules/organization/01-pattern/main.tf` and `modules/organization/01-pattern/providers.tf`.
+- Primitive modules `modules/workspace`, `modules/catalog`, `modules/group`, `modules/volume`.
+- `infrastructure/scripts/add-pattern01-unit.sh` — the scaffold-script example to mirror.
+
+### From upstream skills
+
+- `map-org-pattern` — the org's needs and the claim that no existing pattern fits.
+
+## Prerequisites
+
+- [ ] `map-org-pattern` reported that no existing pattern fits — and you re-checked
+  `docs/organization/patterns.md` yourself rather than trusting the claim. A pattern covers the
+  need more often than it first appears (a "shared workspace" requirement might just mean the
+  units don't need `01-pattern`'s per-unit compute isolation). With only `01-pattern` defined, the
+  check is usually quick.
+- [ ] Every existing pattern's `pattern-definition.md` and module are read, so the new one reuses
+  the same primitive modules and conventions (naming, committed tfvars, PR-only apply) instead of
+  inventing parallel idioms.
+- [ ] Terraform is initialized for the `databricks` repo's `infrastructure/` (established by
+  `scaffold-infrastructure` and `setup-local-env`).
+
+## Workflow
+
+Every pattern has **two spellings** of its name — never conflate them:
 
 - **Folder name**: zero-padded, hyphenated ordinal — `01-pattern`, `02-pattern`, ... Used for
   `docs/organization/<NN>-pattern/` and `infrastructure/modules/organization/<NN>-pattern/`.
 - **Terraform identifier stem**: the same ordinal without the hyphen — `pattern01`, `pattern02`,
-  ... Used everywhere an actual HCL identifier or a filename tied to one is needed (Terraform
-  identifiers can't start with a digit or contain a hyphen): `var.pattern<NN>_units`,
+  ... Used wherever an HCL identifier or a filename tied to one is needed (Terraform identifiers
+  can't start with a digit or contain a hyphen): `var.pattern<NN>_units`,
   `module "pattern<NN>_unit_<unit_key>"`, `infrastructure/pattern<NN>_units_<unit_key>.tf`,
   `infrastructure/scripts/add-pattern<NN>-unit.sh`.
 
-Below, `<NN>-pattern` and `pattern<NN>` both refer to the *same* new pattern this skill is
-building — pick the concrete number once (Phase 2) and use it consistently in both spellings.
+`<NN>-pattern` and `pattern<NN>` below are the *same* new pattern; pick the number once (Step 2)
+and use it consistently in both spellings.
 
-## Before starting
+Copy this checklist and tick it off as you go:
 
-- Confirm `6.2` actually determined no existing pattern fits — re-check `docs/organization/
-  patterns.md` yourself rather than trusting that claim blindly; a pattern already covers the
-  need more often than it first appears (e.g. a "shared workspace" requirement might just mean
-  the org's units don't need `01-pattern`'s per-unit compute isolation, not that nothing existing
-  applies — but there's currently only `01-pattern`, so today that check is usually quick).
-- Read every existing pattern's `pattern-definition.md` and Terraform module — a new pattern
-  should reuse the same primitive modules (`modules/workspace`, `modules/catalog`, `modules/group`,
-  `modules/volume`) and the same conventions (naming, committed tfvars, PR-only apply) wherever
-  they fit, not invent parallel idioms for things an existing primitive already does.
+```
+- [ ] Step 1: Gather the new pattern's shape
+- [ ] Step 2: Assign the number and write the definition
+- [ ] Step 3: Build the Terraform module
+- [ ] Step 4: Validate with throwaway data (never apply)
+- [ ] Step 5: Register the pattern
+```
 
-## Phase 1: Gather the new pattern's shape
+### Step 1: Gather the new pattern's shape
 
-Ask (don't assume) about each of these, grounded in what the org actually needs, not in abstract
+Ask (do not assume) each user input above, grounded in what the org actually needs, not abstract
 design preference:
 
-1. **Workspace strategy.** Does each unit need its own *dedicated* workspace (real compute/network
-   isolation), or can units share a workspace with isolation done entirely via
-   catalogs/schemas/groups (like this project's original independent path)? Only the former needs
-   the per-unit-provider mechanism below — the latter is much simpler (a plain `for_each`,
-   no scaffold script, similar to the independent path but with the new pattern's own catalog/
-   naming shape).
-2. **Catalog/schema granularity.** Is a line of business a catalog (like `01-pattern`), a schema
-   within a shared catalog, or something else? What's the schema/medallion layout inside each
-   catalog?
-3. **Group/grant shape.** Same reader/writer/owner triad as `01-pattern`, or a different role
-   vocabulary? Any cross-unit access needs (see Phase 3's provider-design note for how
-   `01-pattern` handles this)?
-4. **Anything beyond workspace/catalog/group/grant** — volumes, a genuinely new Databricks
-   primitive not yet used by any pattern. Flag plainly if the org needs something this project's
-   Terraform (any pattern) doesn't support yet (e.g. ABAC/masking) rather than inventing resources
-   for it.
+1. **Workspace strategy.** Dedicated workspace per unit (real compute/network isolation), or a
+   shared workspace with isolation entirely via catalogs/schemas/groups (like the original
+   independent path)? Only the former needs the per-unit-provider mechanism; the latter is a plain
+   `for_each`, no scaffold script, with the new pattern's own catalog/naming shape.
+2. **Catalog/schema granularity** and the schema/medallion layout inside each catalog.
+3. **Group/grant shape** and any cross-unit access needs (see Step 3 for how `01-pattern` handles
+   them).
+4. **Anything beyond workspace/catalog/group/grant.** Flag plainly if the org needs something no
+   pattern's Terraform supports yet (e.g. ABAC/masking) rather than inventing resources for it.
 
-## Phase 2: Assign the pattern number and write its definition
+### Step 2: Assign the number and write the definition
 
-- Next `NN` = one past the highest number already in `patterns.md`'s table (e.g. `02` if only
+- Next `NN` = one past the highest number in `patterns.md`'s table (e.g. `02` if only
   `01-pattern` exists).
 - Write `databricks/docs/organization/<NN>-pattern/pattern-definition.md`, following
   `01-pattern/pattern-definition.md`'s structure (Shape / Where it's implemented / Known
   limitations / Status / First instance) — every section, not an abbreviated version.
 
-## Phase 3: Build the Terraform module
+### Step 3: Build the Terraform module
 
-- Create `infrastructure/modules/organization/<NN>-pattern/` with the usual
-  `versions.tf`/`variables.tf`/`main.tf`/`outputs.tf` (flat inside that one directory — no further
-  nested subfolder, matching `01-pattern`'s layout). Compose existing primitive modules via
-  relative `source` paths (two levels up from `modules/organization/<NN>-pattern/` reaches
-  `infrastructure/modules/` itself, e.g. `../../workspace` — see
-  `modules/organization/01-pattern/main.tf` for the working example) wherever Phase 1's answers
-  call for them — don't reimplement `databricks_catalog`/`databricks_mws_workspaces`/etc. resource
-  logic that an existing primitive module already covers correctly.
-- If Phase 1 established the new pattern needs **per-unit dedicated workspaces**, this module
-  needs its own catalog-scoped `databricks` provider per unit. Two ways to wire that (pick one,
-  deliberately, don't default without considering the trade-off):
-  - **Self-contained (`01-pattern`'s current design, prefer this unless cross-unit grants matter
-    more)**: the module declares its own `provider "databricks" { alias = "this_unit", host =
-    var.workspace.host, ... }` internally (see `modules/organization/01-pattern/providers.tf`) —
-    verified empirically (`terraform validate`/`plan`) that this is legal as long as the caller
-    never uses `count`/`for_each` on the module block (each unit gets its own distinctly-named
-    block, never a loop). No separate root-level provider file at all — only
-    `infrastructure/pattern<NN>_units_<unit_key>.tf` (the module call) is needed per unit, via
-    `infrastructure/scripts/add-pattern<NN>-unit.sh` (mirrors `add-pattern01-unit.sh`, renamed
-    throughout: `module "pattern<NN>_unit_<unit_key>"`, `var.pattern<NN>_units`). Cross-unit access
-    (a different unit's group reading this unit's catalog) then has to be an input on *this*
-    unit's own module call — mirror `01-pattern`'s `extra_grants` (a list of `{catalog_key,
-    group_name, privileges}`, merged into the same `databricks_grants` resource as the catalog's
-    own reader/writer/owner triad — Databricks only allows one grants resource per securable, so
-    it can't be a second, separate resource).
-  - **Root-declared** (the alternative, if this pattern's cross-unit-grant ergonomics matter more
-    than saving one root file per unit): a `provider "databricks" { alias = "<unit_key>" ... }`
-    block in `infrastructure/pattern<NN>_providers.tf`, passed into the module via `providers =
-    { databricks = databricks.<unit_key> }`. This keeps each unit's provider nameable from the
-    root, so a cross-unit grant can be a standalone resource in
-    `infrastructure/pattern<NN>_cross_grants.tf` naming that provider directly — simpler
-    cross-grants, one more root file per unit.
-- If Phase 1 established units can **share a workspace**: no per-unit provider mechanism needed at
-  all — a single `infrastructure/pattern<NN>.tf` with a normal `for_each`-based module/resource
-  block (same idiom as the independent path's `catalogs.tf`) is sufficient; skip the scaffold
-  script entirely, since there's no per-instance Terraform limitation to work around in this case.
-- Add root `variables.tf` entries (`var.pattern<NN>_units`, and — only for the root-declared
-  provider option above — a `var.pattern<NN>_unit_auth` map for host/profile), including
-  naming-convention `validation` blocks mirroring `01-pattern`'s (prod-only enforcement, same regex
-  family) adapted to this pattern's actual catalog key shape.
+- Create `infrastructure/modules/organization/<NN>-pattern/` with
+  `versions.tf`/`variables.tf`/`main.tf`/`outputs.tf`, flat in that one directory (no nested
+  subfolder, matching `01-pattern`). Compose primitive modules via relative `source` paths (two
+  levels up from `modules/organization/<NN>-pattern/` reaches `infrastructure/modules/`, e.g.
+  `../../workspace`; see `modules/organization/01-pattern/main.tf`). Never reimplement
+  `databricks_catalog`/`databricks_mws_workspaces`/etc. logic a primitive already covers.
+- **Per-unit dedicated workspaces** → the module needs its own catalog-scoped `databricks`
+  provider per unit. Pick one wiring deliberately, weighing the trade-off:
+  - **Self-contained** (`01-pattern`'s design; prefer unless cross-unit grants matter more): the
+    module declares `provider "databricks" { alias = "this_unit", host = var.workspace.host, ... }`
+    internally (see `modules/organization/01-pattern/providers.tf`). Verified empirically
+    (`terraform validate`/`plan`) to be legal as long as the caller never uses `count`/`for_each`
+    on the module block — each unit gets its own distinctly named block, never a loop. No
+    root-level provider file; per unit only `infrastructure/pattern<NN>_units_<unit_key>.tf` (the
+    module call), generated by `infrastructure/scripts/add-pattern<NN>-unit.sh` (mirrors
+    `add-pattern01-unit.sh`, renamed throughout: `module "pattern<NN>_unit_<unit_key>"`,
+    `var.pattern<NN>_units`). Cross-unit access (another unit's group reading this unit's catalog)
+    must then be an input on *this* unit's module call — mirror `01-pattern`'s `extra_grants` (a
+    list of `{catalog_key, group_name, privileges}`, merged into the same `databricks_grants`
+    resource as the catalog's own reader/writer/owner triad; Databricks allows only one grants
+    resource per securable, so it cannot be a second resource).
+  - **Root-declared** (if cross-unit-grant ergonomics matter more than one root file per unit): a
+    `provider "databricks" { alias = "<unit_key>" ... }` block in
+    `infrastructure/pattern<NN>_providers.tf`, passed in via `providers =
+    { databricks = databricks.<unit_key> }`. Each unit's provider stays nameable from the root, so
+    a cross-unit grant can be a standalone resource in `infrastructure/pattern<NN>_cross_grants.tf`
+    naming that provider — simpler cross-grants, one more root file per unit.
+- **Shared workspace** → no per-unit provider: a single `infrastructure/pattern<NN>.tf` with a
+  normal `for_each` module/resource block (same idiom as the independent path's `catalogs.tf`).
+  Skip the scaffold script; there is no per-instance Terraform limitation to work around.
+- Add root `variables.tf` entries: `var.pattern<NN>_units`, and only for the root-declared option a
+  `var.pattern<NN>_unit_auth` map for host/profile. Include naming-convention `validation` blocks
+  mirroring `01-pattern`'s (prod-only enforcement, same regex family), adapted to this pattern's
+  catalog key shape.
 
-## Phase 4: Validate (never apply)
+### Step 4: Validate with throwaway data (never apply)
 
-- `terraform validate` on the full config.
-- Scaffold (if applicable) and populate a **throwaway unit** — a fake `unit_key` with placeholder
-  data — and run `terraform plan -target=module.pattern<NN>_unit_<throwaway_key>` (or the
-  equivalent resource address for a shared-workspace pattern). Confirm a clean plan (some N
-  resources to add, 0 errors) before trusting the module.
-- **Remove every throwaway artifact** before finishing — the generated per-unit file, any
-  root-declared provider-alias block (if that design was chosen), any temporary `*.auto.tfvars` —
-  same discipline `01-pattern` was built and tested with. If the pattern has a cross-unit-access
-  notion, test it too (two throwaway units, one referencing the other's group output), not just a
-  single unit in isolation. Re-run `terraform validate` after cleanup to confirm nothing was left
-  dangling.
-- Run a full, untargeted `terraform plan` and confirm it fails (if it fails at all) only at
-  whatever pre-existing point it already failed at before this pattern was added — a new pattern
-  must introduce zero regressions to the independent path or any other existing pattern.
+1. Run `terraform validate` on the full config.
+2. Scaffold (if applicable) and populate a **throwaway unit** — a fake `unit_key` with placeholder
+   data — and run `terraform plan -target=module.pattern<NN>_unit_<throwaway_key>` (or the
+   equivalent resource address for a shared-workspace pattern). Require a clean plan (N resources
+   to add, 0 errors). If the pattern has a cross-unit-access notion, test it with two throwaway
+   units, one referencing the other's group output.
+3. **Remove every throwaway artifact**: the generated per-unit file, any root-declared
+   provider-alias block, any temporary `*.auto.tfvars`. Re-run `terraform validate` to confirm
+   nothing is left dangling.
+4. Run a full, untargeted `terraform plan` and confirm it fails (if at all) only where it already
+   failed before this pattern was added — zero regressions to the independent path or any other
+   pattern.
 
-## Phase 5: Register
+If any check fails, fix the module and repeat from 1.
 
-- Add a new row to `docs/organization/patterns.md`'s table: pattern name (`<NN>-pattern`, linked
-  to its `pattern-definition.md`), one-line strategy, Terraform module path, scaffold script (or
-  "none — shared workspace" if Phase 3 skipped it), status (`Built + validated, not applied`).
+### Step 5: Register the pattern
 
-## Constraints
+Add a row to `docs/organization/patterns.md`'s table: pattern name (`<NN>-pattern`, linked to its
+`pattern-definition.md`), one-line strategy, Terraform module path, scaffold script (or
+"none — shared workspace" if Step 3 skipped it), status (`Built + validated, not applied`).
 
-- Never defines a new pattern when `6.2` should have reused an existing one — re-verify against
-  `patterns.md` yourself before starting Phase 1.
-- Never applies Terraform, locally or otherwise, at any point — this skill only ever validates and
-  plans (with throwaway data, always cleaned up), never `apply`.
-- Never reimplements resource logic an existing primitive module (`modules/workspace`,
-  `modules/catalog`, `modules/group`, `modules/volume`) already provides — compose them.
-- Never conflates the folder spelling (`<NN>-pattern`) with the identifier spelling
-  (`pattern<NN>`) — Terraform identifiers can't start with a digit or contain a hyphen, so using
-  the folder spelling in a variable/module name fails outright.
-- Never leaves throwaway validation artifacts (a fake unit's scaffolded file, provider block, or
-  `*.auto.tfvars` entries) in the repo once Phase 4 is done.
-- Never skips Phase 5 — an unregistered pattern is invisible to every future `6.2` run, which risks
-  a duplicate pattern being built for the same need later.
-- Never invents Databricks capability this project doesn't have anywhere yet (row/column masking,
-  service-principal groups, multi-cloud) just because a new pattern was asked for — say so plainly
-  instead, same as every other skill in this group.
+## Outputs
+
+### Files changed
+
+- `databricks/docs/organization/<NN>-pattern/pattern-definition.md` — new, committed.
+- `infrastructure/modules/organization/<NN>-pattern/` (`versions.tf`, `variables.tf`, `main.tf`,
+  `outputs.tf`, plus `providers.tf` for a self-contained provider) — new, committed.
+- `infrastructure/scripts/add-pattern<NN>-unit.sh` — new, only for dedicated-workspace patterns.
+- `infrastructure/pattern<NN>_providers.tf` — new, only for the root-declared option.
+- `infrastructure/pattern<NN>.tf` — new, only for a shared-workspace pattern.
+- `infrastructure/variables.tf` — `var.pattern<NN>_units` (and `var.pattern<NN>_unit_auth` if
+  root-declared) with `validation` blocks.
+- `docs/organization/patterns.md` — one new row.
+
+### Report to the user
+
+- Pattern number, strategy, and provider-wiring choice with its trade-off.
+- `terraform validate` and throwaway `plan` results, confirmation that throwaway artifacts were
+  removed, and the untargeted-plan regression check.
+- The new `patterns.md` row; hand back to `map-org-pattern`.
+
+## Verification
+
+- `terraform validate` passes after cleanup.
+- `git status` in the `databricks` repo shows no throwaway per-unit file, provider block, or
+  `*.auto.tfvars` left behind.
+- The new row is present in `patterns.md` and its links resolve.
+
+## Rules
+
+### Always
+
+- Re-verify against `patterns.md` yourself before Step 1.
+- Compose the primitive modules (`modules/workspace`, `modules/catalog`, `modules/group`,
+  `modules/volume`).
+- Use `<NN>-pattern` for folders and `pattern<NN>` for identifiers.
+- Register the pattern (Step 5); an unregistered pattern is invisible to every future
+  `map-org-pattern` run and risks a duplicate being built.
+
+### Never
+
+- Never define a new pattern when `map-org-pattern` should have reused an existing one.
+- Never apply Terraform, locally or otherwise; only validate and plan with throwaway data.
+- Never reimplement resource logic a primitive module already provides.
+- Never use the folder spelling in a variable or module name; it fails outright.
+- Never leave throwaway validation artifacts in the repo once Step 4 is done.
+- Never invent Databricks capability this project doesn't have anywhere yet (row/column masking,
+  service-principal groups, multi-cloud); say so plainly.
+
+## Known issues
+
+- Provider blocks cannot be generated with `for_each`, which is why dedicated-workspace patterns
+  need a per-unit scaffold script — see
+  [default-provider-target.md](../../../../../docs/known-issues/default-provider-target.md).
+- Any dedicated-workspace pattern inherits the two-PR rollout for brand-new units; record it in the
+  pattern's Known limitations — see
+  [two-phase-unit-rollout.md](../../../../../docs/known-issues/two-phase-unit-rollout.md).
+
+## References
+
+- [default-provider-target.md](../../../../../docs/known-issues/default-provider-target.md) — read:
+  the one-workspace-per-provider limitation.
+- [two-phase-unit-rollout.md](../../../../../docs/known-issues/two-phase-unit-rollout.md) — read:
+  workspace-then-catalogs rollout for dedicated-workspace units.
+- `databricks/docs/organization/patterns.md` — read: the registry and naming note.
+- `databricks/docs/organization/01-pattern/pattern-definition.md` — read: structure to follow.
+- `infrastructure/modules/organization/01-pattern/` (`main.tf`, `providers.tf`) — read: the
+  working module example.
+- `infrastructure/scripts/add-pattern01-unit.sh` — read: the scaffold script to mirror.

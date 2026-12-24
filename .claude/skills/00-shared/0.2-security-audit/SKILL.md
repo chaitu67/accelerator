@@ -1,63 +1,116 @@
 ---
-name: 0.2-security-audit
-description: Run a security audit of a target repo (GitHub repo settings, hardcoded secrets, IaC misconfiguration, GitHub Actions hygiene, AWS S3 hardening where applicable) and score the result 0-100 against a fixed severity-weighted rubric. Repo-agnostic and works standalone in any repo, on-demand or on a recurring schedule. Every run's report is saved as a new dated exemplar in exemplars/, and the exemplars are themselves the style guide for how to write the next report -- read the most recent one before writing a new one. Use when the user asks for a security scan/audit/review, asks "are there vulnerabilities," or wants a recurring/scheduled security check.
+name: audit-repo-security
+description: Audits a whole repo's security (GitHub settings, secrets, IaC misconfiguration, Actions hygiene, AWS S3 hardening) and scores it 0-100 against a fixed severity-weighted rubric, on demand or scheduled. Use when the user asks for a security scan, audit or review, asks "are there vulnerabilities", or wants a recurring security check. Not for PR-time CI gating (use scaffold-pr-security-scan).
+metadata:
+  layer: governance
+  kind: cross-cutting
+  risk: writes-docs
+  requires: []
 ---
 
-# Security Audit (any repo)
+# Audit repo security
 
-Part of `00-shared` — see [../README.md](../README.md): this is repo-agnostic, no dependency on
-`01`–`05`. It generalizes the manual security review already done for `databricks`/`accelerator`
-on 2026-08-29 (see [`exemplars/0001-2026-08-29-databricks-accelerator.md`](exemplars/0001-2026-08-29-databricks-accelerator.md),
-the canonical first exemplar) into a repeatable, scored procedure.
+## Goal
 
-## What this is (and isn't)
+Produce one scored, dated security report for a whole target repo's current state and save it as
+a new exemplar. Repo-agnostic and standalone in any repo; it gathers and judges, but does not fix
+findings, scaffold CI, or change repo settings.
 
-`0.1-pr-security-scan` scaffolds *CI* that runs Checkov on every PR diff and gates merges on a
-curated critical-check list. This skill is different: an *on-demand or scheduled* deep audit of a
-whole repo's current state — GitHub platform settings, secrets, IaC, Actions hygiene, cloud
-hardening — synthesized into one report with one score. It complements `0.1`, doesn't replace it;
-if `0.1` isn't set up in the target repo yet, note that as a finding rather than silently skipping
-CI-related checks.
+## When to use
 
-## Running it
+### Use when
+
+- The user asks for a security scan, audit, or review, or asks "are there vulnerabilities".
+- The user wants a recurring or scheduled security check of a repo.
+
+### Do not use when
+
+- The user wants CI that scans every PR diff and gates merges — use `scaffold-pr-security-scan`
+  instead. This skill complements it and does not replace it.
+
+## Inputs
+
+### From the user
+
+- **Target repo path(s)** — what to audit; default the current directory.
+- **Schedule interval and targets** — only if a recurring run is wanted; no default, must be
+  confirmed explicitly.
+
+### From the repo
+
+- `exemplars/` (next to this file) — the most recent exemplar, for report style and the
+  accepted-risk ledger.
+- The target repo's settings (via `gh`), files, workflows, Terraform/tfvars, and S3 buckets named
+  literally in them (via `aws`) — gathered by `scan.sh`.
+
+### From upstream skills
+
+- None.
+
+## Prerequisites
+
+- [ ] The target path is a git repo (`scan.sh` exits with `Error: '<path>' is not a git repo (no .git/).` otherwise).
+- [ ] Optional, for fuller signal: `gh` authenticated with enough token scope, `aws` credentials,
+  and `checkov` installed (`setup-local-env` installs the toolchain). Each missing one only skips its section.
+
+## Workflow
+
+Copy this checklist and tick it off as you go:
 
 ```
-bash .claude/skills/00-shared/0.2-security-audit/scan.sh [path-to-target-repo]
+- [ ] Step 1: Gather raw signal
+- [ ] Step 2: Read the most recent exemplar
+- [ ] Step 3: Score the findings
+- [ ] Step 4: Write the report
+- [ ] Step 5: Save it as a new exemplar
+- [ ] Step 6: Validate the report
+- [ ] Step 7: Schedule a recurring run (only if asked)
 ```
 
-Defaults to the current directory. Prints raw, unscored signal to stdout in labelled sections —
+### Step 1: Gather raw signal
+
+Execute:
+
+```
+bash ${CLAUDE_SKILL_DIR}/scan.sh [path-to-target-repo]
+```
+
+Defaults to the current directory. Prints raw, unscored signal to stdout in labelled sections:
 repo settings (visibility, secret scanning/Dependabot/push-protection status, branch protection,
 environment protection rules), a hardcoded-secrets grep, GitHub Actions workflow
 permissions/pinning/trigger-type audit, Terraform/IaC presence (running `checkov` locally if
 installed, else falling back to the most recent CI scan's PR comment if `gh`/a PR exists), and AWS
-S3 bucket hardening (public-access block, encryption, versioning) for any bucket name it can find
-literally in the target repo's Terraform/tfvars. Every section degrades gracefully to "not
-applicable"/"skipped" rather than erroring when a signal doesn't apply (no Terraform, no GitHub
-Actions, `gh`/`aws`/`checkov` not installed, insufficient token scope) — this script never fails
-the whole run over one inapplicable check.
+S3 bucket hardening (public-access block, encryption, versioning) for any bucket name found
+literally in the target repo's Terraform/tfvars. Every section degrades to "not
+applicable"/"skipped" rather than erroring.
 
-**This script only gathers; it never scores or writes prose.** Read its full output, then apply
-the rubric below yourself — severity judgment (is this exploitable now, or a defense-in-depth gap;
-is this a new problem, or a risk the user already explicitly accepted) needs the same reasoning a
-human reviewer would apply, not a mechanical rule.
+**The script only gathers; it never scores or writes prose.** Read its full output, then apply
+the rubric yourself — severity judgment (exploitable now or a defense-in-depth gap; new, or a risk
+the user already explicitly accepted) needs a human reviewer's reasoning, not a mechanical rule.
 
-## Before writing a new report
+If `scaffold-pr-security-scan` isn't set up in the target repo, record that as a finding rather
+than silently skipping CI-related checks.
 
-Read the most recent file in `exemplars/` (sorted by filename — they're numbered) for two things:
-1. **Style** — section headers, tone, level of detail. Match it; don't reinvent the format each
-   run.
-2. **The accepted-risk ledger** — risks a user has already explicitly signed off on (e.g. "CI
-   service principal has account_admin, confirmed deliberate"). Carry these forward as a distinct
-   section, unscored, rather than re-deducting for them every run — a risk stays "accepted," not
-   "new," until something about it actually changes (new evidence it materialized, the user
-   revokes their acceptance, or the underlying config drifted since it was accepted). Note whether
-   each ledger entry still holds as described, or has changed since — say so explicitly either way,
-   don't just carry it forward silently.
+### Step 2: Read the most recent exemplar
 
-## Scoring rubric
+Read the most recent file in `exemplars/` (sorted by filename — they're numbered) for:
+
+1. **Style** — section headers, tone, level of detail. Match it; don't reinvent the format.
+2. **The accepted-risk ledger** — risks a user already explicitly signed off on (e.g. "CI service
+   principal has account_admin, confirmed deliberate"). Carry them forward as a distinct,
+   unscored section. A risk stays "accepted," not "new," until something about it actually
+   changes (new evidence it materialized, the user revokes acceptance, or the config drifted since
+   it was accepted). State explicitly for each entry whether it still holds as described or has
+   changed.
+
+The canonical first exemplar is
+[`exemplars/0001-2026-08-29-databricks-accelerator.md`](exemplars/0001-2026-08-29-databricks-accelerator.md),
+from the manual security review this skill generalizes.
+
+### Step 3: Score the findings
 
 Start at 100, floor at 0. For every **new or still-open, not-yet-accepted** finding, deduct once
-per distinct root cause (not once per affected resource — twelve identical Checkov findings across
+per distinct root cause, not once per affected resource (twelve identical Checkov findings across
 two S3 buckets is one root cause, one deduction, noted as affecting N resources):
 
 | Severity | Deduction | What qualifies |
@@ -68,51 +121,88 @@ two S3 buckets is one root cause, one deduction, noted as affecting N resources)
 | LOW | −2 | Cosmetic, process-only, or already-mitigated-elsewhere gaps. |
 
 Map the final number to a band for the headline: **90–100 Excellent, 75–89 Good, 60–74 Fair,
-40–59 Poor, <40 Critical.** Show the arithmetic in the report (which findings, which deductions)
-— never just assert a number; the reader should be able to recompute it from the findings list.
+40–59 Poor, <40 Critical.**
 
-## Report format
+### Step 4: Write the report
 
 Match `exemplars/0001-...`'s structure:
+
 1. One-line headline: score, band, target repo(s), date.
 2. **Actionable, not yet fixed** — new or still-open findings, with the deduction each contributed.
-3. **Checked and clean** — things explicitly verified with no gap found (don't skip this section;
-   a review that only lists problems reads as less thorough than one that shows what was checked).
-4. **Accepted risk ledger** — carried forward from the prior exemplar, each flagged as unchanged
-   or changed-since-acceptance; unscored.
-5. Total score with the running arithmetic.
+3. **Checked and clean** — things explicitly verified with no gap found.
+4. **Accepted risk ledger** — carried forward from the prior exemplar, each flagged unchanged or
+   changed-since-acceptance; unscored.
+5. Total score with the running arithmetic, so the reader can recompute it from the findings list.
 
-## After writing a report
+### Step 5: Save it as a new exemplar
 
-Save it as `exemplars/<NNNN>-<YYYY-MM-DD>-<repo-slug-or-slugs>.md`, incrementing `NNNN` from the
-highest existing file. This is not optional bookkeeping — the exemplar library is what keeps
-future runs consistent in style and honest about score trend (a user should be able to ask "did
-this get better or worse since last time" and get a real answer from the file history, not a
-guess). Never overwrite or edit a past exemplar; each run adds a new one.
+Save as `exemplars/<NNNN>-<YYYY-MM-DD>-<repo-slug-or-slugs>.md`, incrementing `NNNN` from the
+highest existing file. This is not optional: the exemplar library keeps future runs consistent in
+style and honest about score trend ("did this get better or worse since last time" must be
+answerable from file history, not guessed).
 
-## Scheduling a recurring run
+### Step 6: Validate the report
 
-This skill has no built-in cron of its own — wire it into the existing scheduling mechanisms
-rather than inventing a new one:
-- **Within one long-lived session:** the `loop` skill (`/loop <interval> "run the 0.2-security-audit
-  skill against <repo>"`).
-- **Unattended, across sessions:** the `schedule` skill, to create a recurring cloud agent on a
-  cron expression, with a prompt that names the target repo(s) and points at this skill.
+Recompute the score from the listed findings and deductions; confirm all five sections are
+present (including "checked and clean" and every ledger entry with its unchanged/changed status)
+and that no earlier exemplar was modified. Fix and recheck until all hold.
 
-Setting up an actual recurring schedule is a standing, ongoing action (a new resource that keeps
-running after this conversation ends) — confirm the interval and target repo(s) with the user
-explicitly before creating one; don't infer a cadence and set it up unprompted.
+### Step 7: Schedule a recurring run (only if asked)
 
-## Constraints
+There is no built-in cron; use the existing mechanisms:
 
-- Never invents a score without showing which findings produced which deductions.
-- Never re-deducts for a ledger-accepted risk unless something about it has actually changed —
-  say explicitly whether it's unchanged or changed, don't silently drop it either way.
-- Never skips the "checked and clean" section — an audit that only lists problems is indistinguishable
-  from one that didn't check the rest.
-- Never edits or deletes a past exemplar — the history is the point.
-- Never sets up a recurring schedule without the user explicitly confirming the interval and
-  target(s) first.
-- Degrades gracefully per-check (missing `gh`/`aws`/`checkov`, insufficient token scope, no
-  Terraform, no GitHub Actions) rather than failing the whole run — this must work standalone in
-  any repo, including ones with none of those things.
+- **Within one long-lived session:** the `loop` skill
+  (`/loop <interval> "run the audit-repo-security skill against <repo>"`).
+- **Unattended, across sessions:** the `schedule` skill, creating a recurring cloud agent on a cron
+  expression with a prompt that names the target repo(s) and points at this skill.
+
+A schedule is a standing resource that keeps running after the conversation ends — confirm the
+interval and target repo(s) explicitly before creating one.
+
+## Outputs
+
+### Files changed
+
+- `exemplars/<NNNN>-<YYYY-MM-DD>-<repo-slug-or-slugs>.md` — new report, committed; past exemplars untouched.
+
+### Report to the user
+
+- Headline score and band, the actionable findings with their deductions, and the arithmetic.
+- Ledger entries whose status changed since acceptance.
+- The saved exemplar path, and the schedule created (if any).
+
+## Verification
+
+- The new exemplar file exists with the next `NNNN`, and `git status` shows no change to earlier exemplars.
+- The score in the headline equals 100 minus the listed deductions (floored at 0).
+
+## Rules
+
+### Always
+
+- Show which findings produced which deductions for every score.
+- State for each ledger entry whether it is unchanged or changed; never drop one silently.
+- Include the "checked and clean" section — an audit that only lists problems is
+  indistinguishable from one that didn't check the rest.
+- Degrade per check (missing `gh`/`aws`/`checkov`, insufficient token scope, no Terraform, no
+  GitHub Actions) rather than failing the whole run; this must work standalone in any repo.
+
+### Never
+
+- Never invent a score without showing the deductions behind it.
+- Never re-deduct for a ledger-accepted risk unless something about it has actually changed.
+- Never edit or delete a past exemplar — the history is the point.
+- Never set up a recurring schedule without the user explicitly confirming the interval and target(s).
+
+## Known issues
+
+- This skill sits in `00-shared`: no dependency on cloning, local tooling, Terraform scaffolding,
+  CI/CD setup or a deployed workspace (`01`–`05`).
+- Relation to `scaffold-pr-security-scan` (formerly `0.1`): that skill scaffolds CI that runs
+  Checkov on every PR diff and gates on a curated critical-check list; this one audits the whole
+  repo's current state on demand or on schedule.
+
+## References
+
+- `${CLAUDE_SKILL_DIR}/scan.sh` — execute: gathers raw, unscored signal in labelled sections.
+- `exemplars/` — read: numbered past reports; the latest is the style guide and accepted-risk ledger source.

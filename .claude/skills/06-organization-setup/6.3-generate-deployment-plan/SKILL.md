@@ -1,123 +1,198 @@
 ---
-name: 6.3-generate-deployment-plan
-description: Turn a Databricks mapping (databricks-mapping.md, from 6.2-map-databricks-pattern, under docs/organization/<NN>-pattern/<org-slug>/) into an ordered, environment-by-environment deployment plan of concrete unit/catalog/grant/volume entries, each annotated with what realizes it (the org's pattern-specific scaffold + tfvars, or an independent-path 05.x skill) and its real cost/blast-radius. Writes deployment-plan.md alongside it. Use when the user has a Databricks mapping and wants a concrete, sequenced plan to actually build it.
+name: plan-org-deployment
+description: Turns an organization's Databricks mapping into an ordered, environment-by-environment deployment plan of units, grants, catalogs, and volumes, each annotated with what realizes it, its dependencies, and its cost and blast radius. Use when the user has a mapping and wants a sequenced plan to build it. Not for executing plan lines (use deploy-organization).
+metadata:
+  layer: organization
+  kind: workflow
+  risk: writes-docs
+  requires: [map-org-pattern]
 ---
 
-# Generate deployment plan (databricks repo)
+# Plan an organization deployment
 
-Third skill in the `06-organization-setup` group — see [../README.md](../README.md). Consumes
-`6.2-map-databricks-pattern`'s output; hands off to `6.4-deploy-organization` for actual
-execution.
+## Goal
 
-**Scope**: this skill produces a plan document only — an ordered checklist of what to build, in
-what order, via what mechanism. It never runs Terraform, never edits any `*.auto.tfvars` file, and
-never invokes any scaffold script itself.
+Produce `deployment-plan.md`: an ordered checklist of what to build, in what order, via what
+mechanism, covering only the delta between what is deployed and what the mapping calls for. It
+writes a plan document only: it never runs Terraform, never edits any `*.auto.tfvars` file, and
+never invokes any scaffold script. Execution belongs to `deploy-organization`.
 
-## Before starting
+## When to use
 
-- Require `databricks-mapping.md` to exist under some `docs/organization/<NN>-pattern/<org-slug>/`
-  folder (from `6.2-map-databricks-pattern`). If it doesn't, stop and point at `6.2` rather than
-  inventing a mapping here. Note which pattern this org uses — everything below is scoped to that
-  pattern's own mechanism (module, scaffold script, variable names), read from its
-  `pattern-definition.md` one level up (`docs/organization/<NN>-pattern/pattern-definition.md` —
-  pattern-level, not per-org) rather than assumed.
-- Check the current state of the real Terraform project — read
-  `databricks/infrastructure/pattern<NN>_units.auto.tfvars` (or the equivalent the pattern's
-  definition names) and, for anything on the independent path,
-  `workspaces.auto.tfvars`/`catalogs.auto.tfvars`/`groups.auto.tfvars`/`catalog_access.auto.tfvars`/
-  `volumes.auto.tfvars`. The plan should only cover the **delta** between what's already deployed
-  and what the mapping calls for — never re-list an already-existing unit/catalog/group as if it
-  still needs creating.
-- Check which `unit_key`s already have a scaffolded `pattern<NN>_units_<unit_key>.tf` versus which
-  are brand new — an organization unit is realized via that pattern's own module + scaffold
-  script, not the individual `5.1`/`5.2`/`5.3` skills; those stay reserved for the independent
-  (non-organization) path, e.g. the existing `analytics` catalog.
+### Use when
 
-## Phase 1: Sequence the delta
+- The user has a `databricks-mapping.md` and wants a concrete, sequenced plan to build it.
+- The mapping changed and the plan must be re-derived against current deployed state.
+
+### Do not use when
+
+- No mapping exists yet — use `map-org-pattern`.
+- A plan exists and the user wants to execute its next line — use `deploy-organization`.
+- The user wants one more unit, catalog, or tier on an existing org — use
+  `discover-business-unit`, `discover-line-of-business`, or `discover-environment-tier`.
+
+## Inputs
+
+### From the user
+
+- **Grouping preference** — how to order within the sequencing rules; default one BU's full
+  dev-through-prod stack at a time, rather than every BU's `dev` first.
+
+### From the repo
+
+- `docs/organization/<NN>-pattern/<org-slug>/databricks-mapping.md` — what to build.
+- `docs/organization/<NN>-pattern/pattern-definition.md` (pattern-level, one level up, not
+  per-org) — that pattern's module, scaffold script, and variable names; read, never assumed.
+- `databricks/infrastructure/pattern<NN>_units.auto.tfvars` (or the equivalent the pattern's
+  definition names) — what units already exist.
+- For the independent path: `workspaces.auto.tfvars`, `catalogs.auto.tfvars`,
+  `groups.auto.tfvars`, `catalog_access.auto.tfvars`, `volumes.auto.tfvars`.
+- Which `unit_key`s already have a scaffolded `pattern<NN>_units_<unit_key>.tf` versus which are
+  brand new.
+
+### From upstream skills
+
+- `map-org-pattern` — `databricks-mapping.md`, including open questions and pending names.
+
+## Prerequisites
+
+- [ ] `databricks-mapping.md` exists under some `docs/organization/<NN>-pattern/<org-slug>/`
+  folder (established by `map-org-pattern`). If not, stop and point at `map-org-pattern`; never
+  invent a mapping here.
+
+## Workflow
+
+Copy this checklist and tick it off as you go:
+
+```
+- [ ] Step 1: Diff the mapping against deployed state
+- [ ] Step 2: Sequence the delta
+- [ ] Step 3: Annotate each entry
+- [ ] Step 4: Write the plan
+- [ ] Step 5: Validate
+```
+
+### Step 1: Diff the mapping against deployed state
+
+Read the pattern's `pattern-definition.md` and the tfvars and scaffolded files listed under
+Inputs. The plan covers only the **delta**: never re-list an already-existing unit, catalog, or
+group as if it still needs creating. An organization unit is realized via its pattern's module and
+scaffold script, not the individual `create-workspace`/`create-catalog`/`manage-catalog-access`
+skills; those stay reserved for the independent (non-organization) path, e.g. the existing
+`analytics` catalog.
+
+### Step 2: Sequence the delta
 
 Ordering rules, in priority order:
 
-1. **Per unit: scaffold before data before apply.** A brand-new `unit_key` needs that pattern's
-   `add-pattern<NN>-unit.sh <unit_key>` run once (a real code addition — just the module block for a
-   pattern like `01-pattern` with a self-contained per-unit provider, or a provider alias + module
-   block for a pattern that declared its provider at the root instead — see its own
+1. **Per unit: scaffold before data before apply.** A brand-new `unit_key` needs the pattern's
+   `add-pattern<NN>-unit.sh <unit_key>` run once (a real code addition — just the module block for
+   a pattern like `01-pattern` with a self-contained per-unit provider, or a provider alias +
+   module block for a pattern that declared its provider at the root; see its
    `pattern-definition.md`) before its `pattern<NN>_units.auto.tfvars` entry (workspace + LOB
-   catalogs + role emails, or whatever that pattern's shape calls for) means anything; the
-   pattern's own module internally handles workspace-before-catalogs-before-groups-before-grants
-   ordering for everything inside one unit, so the plan doesn't need to break a single unit's own
-   resources into separate lines the way the independent path's `5.1`/`5.2`/`5.3`/`5.4` do.
-2. **`dev` before `stg` before `prod`, per business unit** — never plan `prod` infra for a BU
-   before that BU's `dev` (or `stg`, if it uses one) has actually been built and reviewed. This is
-   the "environments must be used" requirement from this group's README: the plan is the
-   enforcement point for build-lowest-tier-first.
-3. **Shared/cross-cutting departments' grants come after every unit they touch, and are their own
-   plan line.** For `01-pattern`, this is an `extra_grants` entry hand-added to the *target* unit's
-   own `pattern<NN>_units_<unit_key>.tf` (see its `pattern-definition.md`) — not a separate
-   freestanding file. A compliance department's grant on another BU's `prod` catalog can't be
-   planned before both units' module calls exist and have run.
+   catalogs + role emails, or whatever the pattern's shape calls for) means anything. The
+   pattern's module orders workspace-before-catalogs-before-groups-before-grants inside one unit,
+   so the plan does not split one unit's resources into separate lines the way the independent
+   path's `create-workspace`/`create-catalog`/`manage-catalog-access`/`create-volume` do.
+2. **`dev` before `stg` before `prod`, per business unit.** Never plan `prod` for a BU before its
+   `dev` (or `stg`, if it uses one) has been built and reviewed. The plan is the enforcement point
+   for build-lowest-tier-first; environments are first-class throughout.
+3. **Shared/cross-cutting departments' grants come after every unit they touch, as their own plan
+   line.** For `01-pattern` this is an `extra_grants` entry hand-added to the *target* unit's own
+   `pattern<NN>_units_<unit_key>.tf` (see its `pattern-definition.md`), not a freestanding file. A
+   compliance department's grant on another BU's `prod` catalog can't be planned before both
+   units' module calls exist and have run.
 
-Within those constraints, order by whichever grouping makes review easiest for the user (usually:
-one BU's full dev-through-prod stack at a time, rather than every BU's `dev` first).
+Within those constraints, order by whatever makes review easiest (the grouping preference input).
 
-## Phase 2: Annotate each entry
+### Step 3: Annotate each entry
 
-For every unit/catalog/grant/volume the mapping calls for, produce one plan line with:
+For every unit/catalog/grant/volume the mapping calls for, one plan line with:
 
-- **What**: the exact intended name (following naming-conventions.md; call out any name still
-  pending user confirmation from `6.2`).
-- **Realized by**: for an organization unit, that pattern's `add-pattern<NN>-unit.sh` (new units
+- **What**: the exact intended name (per naming-conventions.md); call out any name still pending
+  user confirmation from `map-org-pattern`.
+- **Realized by**: for an organization unit, the pattern's `add-pattern<NN>-unit.sh` (new units
   only) plus its `pattern<NN>_units.auto.tfvars` entry; for a cross-unit grant, an `extra_grants`
-  entry hand-added to the target unit's own `pattern<NN>_units_<unit_key>.tf` (per `01-pattern`'s
-  design — a different pattern that declared its provider at the root instead would use a
-  standalone `pattern<NN>_cross_grants.tf` file; check that pattern's own `pattern-definition.md`);
-  for anything on the independent path (not part of any organization unit), the relevant `05.N-*`
-  skill (`5.1-create-workspace`, `5.2-create-unity-catalog`, `5.3-manage-catalog-access`,
-  `5.4-create-volume`).
+  entry hand-added to the target unit's `pattern<NN>_units_<unit_key>.tf` (per `01-pattern`'s
+  design — a pattern that declared its provider at the root would use a standalone
+  `pattern<NN>_cross_grants.tf`; check its `pattern-definition.md`); for the independent path, the
+  relevant platform skill (`create-workspace`, `create-catalog`, `manage-catalog-access`,
+  `create-volume`).
 - **Depends on**: the plan lines (if any) that must land first.
 - **Blast radius**: `new real infra` (workspace — VPC/S3/IAM/compute billing), `new real storage`
   (catalog/volume — dedicated S3 bucket/IAM role), or `no new infra` (group, grant — Databricks
   account-level/metadata only, no cloud billing).
-- **Open question**, if any, carried over verbatim from `6.2`'s mapping (e.g. an unresolved
+- **Open question**, if any, carried over verbatim from the mapping (e.g. an unresolved
   workspace-strategy tradeoff, a PII-masking gap).
 
-## Phase 3: Write the plan
+### Step 4: Write the plan
 
-Write (or update) `deployment-plan.md` alongside the mapping doc, under the same
-`docs/organization/<NN>-pattern/<org-slug>/` folder:
+Write (or update) `deployment-plan.md` alongside the mapping, in
+`docs/organization/<NN>-pattern/<org-slug>/`:
 
-1. **Summary** — total new units / catalogs / groups / grants / volumes this plan adds, and the
-   total count of items with `new real infra` blast radius (the number that matters for a cost
-   conversation with the user before anything gets built).
-2. **Ordered checklist** — the Phase 2 entries, in Phase 1's sequence, as literal checkboxes
-   (`- [ ] ...`) so progress through the plan is trackable across sessions.
+1. **Summary** — total new units / catalogs / groups / grants / volumes, and the count of
+   `new real infra` items (the number that matters for a cost conversation before anything is
+   built).
+2. **Ordered checklist** — Step 3's entries in Step 2's sequence, as literal checkboxes
+   (`- [ ] ...`) so progress is trackable across sessions. Nest a unit's LOB catalog lines under
+   its workspace line.
 3. **Explicit stop points** — after every `new real infra` item and before any tier transition
-   (`dev` → `stg`, `stg` → `prod`), mark the checklist with a note to get explicit user
-   confirmation before continuing.
+   (`dev` → `stg`, `stg` → `prod`), a note to get explicit user confirmation before continuing.
 
-This file is **committed, not gitignored**.
+### Step 5: Validate
 
-## Handoff
+Cross-check the plan against the mapping: every item the mapping calls for appears exactly once,
+nothing it doesn't call for appears, nothing already deployed is re-listed, no `stg`/`prod` line
+precedes its BU's lower tier, and every cross-unit grant follows both units it touches. Fix and
+re-check until all hold.
 
-This skill does not execute anything, and never applies Terraform locally — this project's
-standing rule is PR/CI only, never a local `apply`. Actually executing the plan is
-**`6.4-deploy-organization`**'s job: it picks the next actionable line, makes the real edit (a
-pattern-specific tfvars entry, a brand-new-unit scaffold, a cross-unit grant, or an
-independent-path `05.x` edit), submits it via `4.5-open-terraform-pr`, and checks the plan off with
-the resulting PR link — one reviewable PR per unit of change, never a direct apply. Nothing about
-`6.3`, `6.4`, or `4.5` shortcuts that discipline — this plan tells you *what* and *in what order*,
-`6.4`/`4.5` are how each line reaches review, and the CI pipeline still decides *when it actually
-applies*.
+## Outputs
 
-## Constraints
+### Files changed
 
-- Never lists an item the mapping doesn't call for, and never omits one it does.
-- Never proposes building `stg`/`prod` for a BU before that BU's lower tier is checked off in the
-  same plan (or already deployed, per the "Before starting" state check).
-- Never treats this plan as authorization to run a local `terraform apply` for anything — every
-  real item goes through `4.5-open-terraform-pr` and a human-reviewed PR, this document only
-  sequences *when* that conversation happens for each item.
-- Never re-plans an already-deployed resource — always diff against the real
-  `*.auto.tfvars` state first.
-- Never hardcodes a specific pattern's mechanism names (`pattern01_units.auto.tfvars`,
-  `add-pattern01-unit.sh`, ...) as if they applied to every org — always read them from the org's
-  own chosen pattern's `pattern-definition.md`.
+- `docs/organization/<NN>-pattern/<org-slug>/deployment-plan.md` (in the `databricks` repo) —
+  created or updated; **committed, not gitignored**.
+
+### Report to the user
+
+- The summary counts, especially the number of `new real infra` items.
+- Open questions carried over and names still pending confirmation.
+- Next step: `deploy-organization`, one reviewable PR per line via `open-terraform-pr`.
+
+## Verification
+
+- Read `deployment-plan.md` back and confirm each checklist line names what realizes it, its
+  dependencies, and its blast radius, and that the stop points are present.
+
+## Rules
+
+### Always
+
+- Diff against the real `*.auto.tfvars` state before planning.
+- Read the mechanism names from the org's own chosen pattern's `pattern-definition.md`.
+- Hand execution to `deploy-organization`: it picks the next line, makes the real edit, submits it
+  via `open-terraform-pr`, and checks the plan off with the PR link — one reviewable PR per unit
+  of change. This plan says *what* and *in what order*; CI still decides *when it applies*.
+
+### Never
+
+- Never list an item the mapping doesn't call for, and never omit one it does.
+- Never propose `stg`/`prod` for a BU before that BU's lower tier is checked off in the same plan
+  (or already deployed, per Step 1).
+- Never treat this plan as authorization to run a local `terraform apply`; every real item goes
+  through `open-terraform-pr` and a human-reviewed PR.
+- Never re-plan an already-deployed resource.
+- Never hardcode a specific pattern's mechanism names (`pattern01_units.auto.tfvars`,
+  `add-pattern01-unit.sh`, ...) as if they applied to every org.
+
+## Known issues
+
+- A brand-new dedicated-workspace unit's line will be executed as two PRs (workspace first,
+  catalogs once it is `RUNNING`), even though the plan nests them as one — see
+  [two-phase-unit-rollout.md](../../../../docs/known-issues/two-phase-unit-rollout.md).
+
+## References
+
+- [two-phase-unit-rollout.md](../../../../docs/known-issues/two-phase-unit-rollout.md) — read: the
+  workspace-then-catalogs rule `deploy-organization` applies to plan lines.
+- `databricks/docs/naming-conventions.md` — read: naming rules for plan line names.

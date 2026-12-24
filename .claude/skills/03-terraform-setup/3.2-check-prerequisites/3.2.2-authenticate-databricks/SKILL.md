@@ -1,45 +1,136 @@
 ---
-name: 3.2.2-authenticate-databricks
-description: Authenticate the Databricks CLI/Terraform provider against the target workspace so 'databricks current-user me' succeeds. Use when 3.2-check-prerequisites reports Databricks credentials missing/invalid, or whenever the user asks to log in to / authenticate with Databricks for this project.
+name: authenticate-databricks
+description: Authenticates the Databricks CLI and Terraform provider against the target workspace so a current-user check succeeds. Use when check-prerequisites reports Databricks credentials missing or invalid, or the user asks to log in to or authenticate with Databricks for this project. Not for AWS login (use authenticate-aws).
+metadata:
+  layer: foundation
+  kind: bootstrap
+  risk: read-only
+  requires: [setup-local-env]
 ---
 
 # Authenticate Databricks
 
-Sub-skill of [../SKILL.md](../SKILL.md) (`3.2-check-prerequisites`), covering step 5 of that
-check: getting the Databricks CLI (and by extension the Terraform `databricks` provider)
-authenticated against the target workspace.
+## Goal
 
-## Running it
+Get the Databricks CLI (and by extension the Terraform `databricks` provider) authenticated
+against the target workspace so `databricks current-user me` succeeds (check 5 of
+`check-prerequisites`). It runs only browser-based OAuth login and read-only identity checks;
+generating or configuring a PAT is left to the user.
+
+## When to use
+
+### Use when
+
+- `check-prerequisites` reports Databricks credentials missing or invalid.
+- The user asks to log in to / authenticate with Databricks for this project.
+
+### Do not use when
+
+- AWS authentication is failing — use `authenticate-aws` instead.
+- The user wants a full readiness audit — use `check-prerequisites` instead.
+
+## Inputs
+
+### From the user
+
+- **Workspace host** — only if none is found in the repo or environment; needed for the login
+  target. No default: confirm the workspace, never guess it.
+
+### From the repo
+
+- `databricks/infrastructure/terraform.tfvars` — `databricks_host`, used when neither
+  `$DATABRICKS_HOST` nor `$TF_VAR_databricks_host` is set.
+
+### From upstream skills
+
+- `check-prerequisites` — the failing Databricks check that triggered this skill.
+
+## Prerequisites
+
+- [ ] `databricks` CLI on `PATH` — established by `setup-local-env`.
+
+## Workflow
+
+Copy this checklist and tick it off as you go:
 
 ```
-bash .claude/skills/03-terraform-setup/3.2-check-prerequisites/3.2.2-authenticate-databricks/authenticate.sh
+- [ ] Step 1: Run the authentication script
+- [ ] Step 2: Let OAuth login complete in the browser
+- [ ] Step 3: Hand the PAT fallback to the user
+- [ ] Step 4: Validate
 ```
 
-Resolves the accelerator repo root itself, so it works regardless of the caller's cwd. Resolves
-the workspace host in this order: `$DATABRICKS_HOST`, `$TF_VAR_databricks_host`,
-`databricks_host` in `databricks/infrastructure/terraform.tfvars`.
+### Step 1: Run the authentication script
 
-## What it does
+Execute exactly:
 
-1. Checks whether the CLI is already authenticated (`databricks current-user me`) — if so,
-   reports the user and exits, nothing else to do.
-2. If a workspace host is known, attempts `databricks auth login --host <host>`, which opens a
-   browser for OAuth (U2M) login. Safe to run directly — no token ever passes through this
-   script or Claude.
-3. If no host is known yet, or the OAuth login fails/isn't supported for that workspace, it
-   cannot proceed unattended and prints the fallback: generate a personal access token in the
-   Databricks workspace UI (User Settings > Developer > Access tokens), then either
-   `databricks configure --host <host> --token` (typed by the user in their own terminal) or
-   `export TF_VAR_databricks_token=<token>`.
+```
+bash ${CLAUDE_SKILL_DIR}/authenticate.sh
+```
 
-## After the user runs a manual step
+It resolves the accelerator repo root itself, so it works from any cwd. It resolves the workspace
+host in this order: `$DATABRICKS_HOST`, `$TF_VAR_databricks_host`, `databricks_host` in
+`databricks/infrastructure/terraform.tfvars`. It first checks `databricks current-user me`; if
+that already succeeds it reports the user and exits — skip to Step 4.
 
-Re-run this skill (or `3.2-check-prerequisites`) to confirm `databricks current-user me` now
-succeeds before moving on.
+### Step 2: Let OAuth login complete in the browser
 
-## Constraints
+If a workspace host is known, the script attempts `databricks auth login --host <host>` (with
+`--profile DEFAULT`, so the result is saved where `databricks_profile` expects it), which opens a
+browser for OAuth (U2M) login. Safe to run directly: no token ever passes through the script or
+Claude. On success go to Step 4.
 
-- Never asks the user to paste a personal access token into chat, and never types one into a
-  command itself — token entry only ever happens in the user's own terminal.
-- Only ever runs `databricks auth login` (browser-mediated OAuth) and read-only identity
-  checks. Generating or configuring a PAT is always left for the user to do themselves.
+### Step 3: Hand the PAT fallback to the user
+
+If no host is known yet, or the OAuth login fails or is not supported for that workspace, the
+script cannot proceed unattended and prints the fallback for the user:
+
+1. Generate a personal access token in the Databricks workspace UI (User Settings > Developer >
+   Access tokens).
+2. Either `databricks configure --host <host> --token` (typed by the user in their own terminal)
+   or `export TF_VAR_databricks_token=<token>`.
+
+### Step 4: Validate
+
+After any login or manual step, re-run this skill (or `check-prerequisites`) and confirm
+`databricks current-user me` now succeeds before moving on. If it still fails, return to the step
+that applies.
+
+## Outputs
+
+### Files changed
+
+- `~/.databrickscfg` — the OAuth profile written by `databricks auth login`, or by
+  `databricks configure` when the user runs it. Outside the repo; never committed.
+
+### Report to the user
+
+- The authenticated Databricks user and workspace host, or the PAT fallback commands for the user
+  to run in their own terminal.
+
+## Verification
+
+- `databricks current-user me` returns the expected user for the intended workspace.
+
+## Rules
+
+### Always
+
+- Leave generating or configuring a PAT for the user to do themselves.
+- Confirm the target workspace host; never guess it.
+
+### Never
+
+- Never ask the user to paste a personal access token into chat, and never type one into a
+  command — token entry only ever happens in the user's own terminal.
+- Never run anything other than `databricks auth login` (browser-mediated OAuth) and read-only
+  identity checks.
+
+## Known issues
+
+- None.
+
+## References
+
+- `${CLAUDE_SKILL_DIR}/authenticate.sh` — execute: identity check, OAuth login, and PAT fallback
+  instructions.
