@@ -36,19 +36,17 @@ route to `scaffold-infrastructure`, then the CI/CD chain in order --
 `check-cicd-prerequisites`, `setup-remote-backend`, `configure-github-oidc`,
 `create-cicd-workflows` -- and come back.
 
-## Route table
+## Route from the registry
 
-| What the user is asking for | Route to |
-|---|---|
-| A Databricks-on-AWS workspace (Databricks-managed VPC) | `create-workspace` |
-| A serverless-only workspace | No skill exists -- see "The serverless gap" below |
-| A Unity Catalog catalog, with or without schemas | `create-catalog` |
-| An account-level group, or a grant on a catalog/schema | `manage-catalog-access` |
-| A Unity Catalog volume, MANAGED or EXTERNAL | `create-volume` |
-| A whole organization -- several units or lines of business at once | `manage-organization` |
-| One new business unit or department on an existing org | `discover-business-unit`, then `deploy-business-unit` |
-| One new line-of-business catalog on a unit that already has a workspace | `discover-line-of-business`, then `deploy-line-of-business` |
-| Promoting an existing unit to a new environment tier | `discover-environment-tier`, then `deploy-environment-tier` |
+`accelerator/registry/skills.yaml` is the list of skills: name, `layer`, `kind`, `risk`,
+`requires`, and a description that says when to use each one. Read it; do not route from memory.
+It is generated from the skills themselves, so it is never out of date.
+
+- `layer: platform` is the independent path: one skill per resource type (workspace, catalog,
+  group/grant, volume).
+- `layer: organization` is the pattern path: `manage-organization` and the discover/deploy pairs.
+- Run a skill's `requires` first, unless they already passed in this session.
+- A serverless-only workspace has no skill. See "The serverless gap" below.
 
 Two routing mistakes to avoid specifically:
 
@@ -60,13 +58,11 @@ Two routing mistakes to avoid specifically:
   an org that already exists is the line-of-business pair (`discover-line-of-business`, then
   `deploy-line-of-business`), not `create-catalog`.
 
-Two facts the table does not carry:
+Two more facts:
 
-- **Only `SKILL.md` files are invocable.** `07-business-unit-setup`, `08-lob-setup`,
-  `09-environment-setup`, `03-terraform-setup`, `04-github-cicd` and
-  `05-databricks-terraform-deployment` are group folders with a README, not skills. Invoking a
-  group name does nothing -- always name the numbered skill inside it.
-- **Every day-two group is a discover-then-deploy pair, and both run, in that order.** `discover-business-unit`
+- **Invoke a skill by its registry `name`.** Every skill sits at `.claude/skills/<name>/SKILL.md`;
+  there are no group folders to invoke.
+- **Every day-two change is a discover-then-deploy pair, and both run, in that order.** `discover-business-unit`
   before `deploy-business-unit`, `discover-line-of-business` before `deploy-line-of-business`,
   `discover-environment-tier` before `deploy-environment-tier`. The discover half reads what already
   exists and settles the inputs; skipping to the deploy half means deploying against assumptions.
@@ -89,21 +85,21 @@ to local state that someone migrates later.
 `create-workspace` additionally needs account-level Databricks auth, which neither check covers.
 `create-catalog` and `create-volume` need only workspace-level auth.
 
-## The three phases belong to the skill
+## The workflow belongs to the skill
 
-Every platform skill runs Gather -> Implement -> Deploy, in that order, never reordered or skipped.
-Let it. Your contribution to each:
+Every platform skill runs the same steps in order, never reordered or skipped: write the tfvars
+entry, scaffold the module, plan, apply after review, validate. Let it. Your contribution:
 
 - **Gather** -- supply what you learned while orienting so the skill does not re-ask the user
   things already on disk (the account id in `account.auto.tfvars`, the existing map keys, the
   region). Everything with a cost, a name, or an identity attached still gets confirmed with the
   user explicitly.
-- **Implement** -- the module scaffold is a no-op after the first instance of a type. Adding
+- **Scaffold** -- the module scaffold is a no-op after the first instance of a type. Adding
   instance #2 and beyond is a single edit to the committed `*.auto.tfvars`. If you find yourself
   editing a workflow file or setting a GitHub repo variable to add an instance, you have taken a
   wrong turn -- stop.
-- **Deploy** -- plan, show the user the plan, wait for an explicit approval, then apply. Locally
-  or through the pipeline, that order does not change.
+- **Plan and apply** -- a local `terraform plan` is fine for review. The apply happens in CI
+  after a human merges the PR; never apply locally.
 
 ## Naming
 
@@ -159,7 +155,8 @@ serverless-only workspace is requested:
 
 - Never hand-write Terraform for a resource type a skill owns. If the skill is wrong, fix the
   skill.
-- Never run `terraform apply` without showing the plan and receiving an explicit approval.
+- Never run `terraform apply` locally. Infrastructure changes reach AWS and Databricks only
+  through a merged PR and CI.
 - Never run `terraform destroy`. A teardown is its own conversation, requested in those words.
 - Never edit `.github/workflows/*.yml` or set a GitHub repo variable in order to add an instance.
 - Never guess the account id, region, or which AWS or Databricks identity is active.
