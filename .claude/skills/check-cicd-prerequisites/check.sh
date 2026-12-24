@@ -17,7 +17,7 @@ ok()   { echo "  [OK]   $1"; }
 warn() { echo "  [WARN] $1"; }
 bad()  { echo "  [MISSING] $1"; FAIL=1; }
 
-echo "== 1. Base 03-terraform-setup prerequisites =="
+echo "== 1. Base Terraform prerequisites (check-prerequisites) =="
 BASE_CHECK="$ACCELERATOR_ROOT/.claude/skills/check-prerequisites/check.sh"
 if [ -x "$BASE_CHECK" ] || [ -f "$BASE_CHECK" ]; then
   if bash "$BASE_CHECK" >/tmp/04-cicd-base-check.$$ 2>&1; then
@@ -39,7 +39,7 @@ if [ -d "$DATABRICKS_REPO/.git" ]; then
   if [ -n "$REMOTE_URL" ]; then
     # Normalize both git@github.com:owner/repo.git and https://github.com/owner/repo.git
     REPO_SLUG="$(echo "$REMOTE_URL" | sed -E 's#^git@github\.com:##; s#^https://github\.com/##; s#\.git$##')"
-    if echo "$REMOTE_URL" | grep -q 'github.com'; then
+    if grep -q 'github.com' <<<"$REMOTE_URL"; then
       ok "origin is a GitHub repo: $REPO_SLUG"
     else
       bad "origin ($REMOTE_URL) is not a github.com URL -- this group only supports GitHub Actions"
@@ -120,7 +120,7 @@ echo "== 6. GitHub repo variables/secrets =="
 if command -v gh >/dev/null 2>&1 && [ -n "$REPO_SLUG" ] && gh auth status >/dev/null 2>&1; then
   VARS="$(gh variable list --repo "$REPO_SLUG" 2>/dev/null | awk '{print $1}')"
   for v in AWS_ROLE_TO_ASSUME AWS_REGION DATABRICKS_HOST; do
-    if echo "$VARS" | grep -qx "$v"; then
+    if grep -qx "$v" <<<"$VARS"; then
       ok "repo variable set: $v"
     else
       bad "repo variable '$v' not set -> run configure-github-oidc"
@@ -128,11 +128,11 @@ if command -v gh >/dev/null 2>&1 && [ -n "$REPO_SLUG" ] && gh auth status >/dev/
   done
 
   SECRETS="$(gh secret list --repo "$REPO_SLUG" 2>/dev/null | awk '{print $1}')"
-  if echo "$VARS" | grep -qx "DATABRICKS_CLIENT_ID" && echo "$SECRETS" | grep -qx "DATABRICKS_CLIENT_SECRET"; then
+  if grep -qx "DATABRICKS_CLIENT_ID" <<<"$VARS" && grep -qx "DATABRICKS_CLIENT_SECRET" <<<"$SECRETS"; then
     ok "repo credential set: DATABRICKS_CLIENT_ID (variable) + DATABRICKS_CLIENT_SECRET (secret) -- OAuth M2M"
-  elif echo "$VARS" | grep -qx "DATABRICKS_CLIENT_ID"; then
+  elif grep -qx "DATABRICKS_CLIENT_ID" <<<"$VARS"; then
     ok "repo variable set: DATABRICKS_CLIENT_ID -- federated (workload identity, no secret needed)"
-  elif echo "$SECRETS" | grep -qx "DATABRICKS_TOKEN"; then
+  elif grep -qx "DATABRICKS_TOKEN" <<<"$SECRETS"; then
     ok "repo secret set: DATABRICKS_TOKEN (PAT)"
   else
     bad "no Databricks CI credential found (DATABRICKS_CLIENT_ID variable for the federated/M2M paths, or DATABRICKS_TOKEN secret for PAT) -> run configure-github-oidc"

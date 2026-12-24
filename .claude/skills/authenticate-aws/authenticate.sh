@@ -27,9 +27,9 @@ fi
 # under `set -u`. A plain function sidesteps that pitfall entirely.
 aws_id() {
   if [ "$PROFILE" = "default" ]; then
-    aws sts get-caller-identity --output json "$@"
+    aws sts get-caller-identity --output json
   else
-    aws sts get-caller-identity --profile "$PROFILE" --output json "$@"
+    aws sts get-caller-identity --profile "$PROFILE" --output json
   fi
 }
 
@@ -46,8 +46,8 @@ fi
 echo "Not authenticated for profile '$PROFILE'."
 echo
 
-if aws configure list-profiles 2>/dev/null | grep -qx "$PROFILE" \
-   && grep -A5 "^\[profile $PROFILE\]" "$HOME/.aws/config" 2>/dev/null | grep -q "sso_"; then
+if grep -qx "$PROFILE" <<<"$(aws configure list-profiles 2>/dev/null)" \
+   && grep -q "sso_" <<<"$(grep -A5 "^\[profile $PROFILE\]" "$HOME/.aws/config" 2>/dev/null)"; then
   echo "Profile '$PROFILE' is SSO-configured. Opening browser for 'aws sso login'..."
   if aws sso login --profile "$PROFILE"; then
     aws_id | grep -oE '"Arn": *"[^"]+"'

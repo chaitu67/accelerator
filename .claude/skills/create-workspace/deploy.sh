@@ -78,7 +78,7 @@ for BUCKET in $BUCKETS; do
   fi
 done
 
-cd "$INFRA_DIR"
+cd "$INFRA_DIR" || exit 1
 echo
 echo "== terraform init =="
 if ! terraform init -input=false; then
