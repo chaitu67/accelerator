@@ -154,6 +154,16 @@ Recorded by the migration agents; none were changed in step 1.
 - **setup-local-env tool lists.** Some messages list Terraform/AWS/Databricks CLI but omit `gh`,
   which the script does install.
 - **clone-sibling-repos remote match.** "Same remote" is undefined for https vs ssh URL forms.
+- **Bug: `setup-secrets.sh` region lookup** (configure-github-oidc). Under `set -euo pipefail`,
+  line 40's `grep ... backend.tf | head | cut` has no `|| true`; a `backend.tf` without a
+  `region =` line aborts the script before the `terraform.tfvars` / `us-east-1` fallbacks.
+  `setup-oidc.sh` guards the same grep. One-line fix, own PR.
+- **check-cicd-prerequisites credential wording** was wrong in the old doc (client ID is a repo
+  variable, not a secret; federated needs no secret). The new skill documents what `check.sh`
+  does.
+- **Branch protection.** The old open-terraform-pr text implied branch protection is configured
+  by the CI/CD skills; nothing configures it. Only the `production` environment gate is
+  scaffolded. Decide whether a skill should set branch protection.
 - **00-shared README** describes severity gating and dependency scanning that the Checkov switch
   removed (moot once the README is deleted in step 2).
 
