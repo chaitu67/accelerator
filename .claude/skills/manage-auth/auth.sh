@@ -27,6 +27,8 @@ config_keys() {
   cat <<'KEYS'
 INFRA_REPO_URL config
 INFRA_REPO_DIR config
+DATASETS_REPO_URL config
+DATASETS_REPO_DIR config
 KEYS
 }
 
@@ -150,7 +152,7 @@ cmd_status() {
     list="$*"
   else
     list="$(all_providers)"
-    echo "== infra repo (scripts/lib/infra.sh) =="
+    echo "== repos (scripts/lib/repos.sh) =="
     while read -r key kind; do
       printf '  %-36s %s\n' "$key" "${!key:-(unset)}"
     done < <(config_keys)
@@ -223,7 +225,7 @@ cmd_example_check() {
   local p key kind rc=0 example="$ROOT/.env.example"
   while read -r key kind; do
     if ! grep -qE "^[[:space:]]*#?[[:space:]]*${key}=" "$example"; then
-      echo "missing from .env.example: $key (infra repo)"
+      echo "missing from .env.example: $key (repos)"
       rc=1
     fi
   done < <(config_keys)

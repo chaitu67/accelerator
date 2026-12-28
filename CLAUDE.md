@@ -3,7 +3,10 @@
 Skills and agents that automate a Databricks/Terraform platform. Infrastructure lives in the
 **infra repo**: a sibling checkout set by `INFRA_REPO_URL` / `INFRA_REPO_DIR` in `.env` (default:
 the first entry of `clone-sibling-repos/repos.txt`). Scripts find it only through
-`scripts/lib/infra.sh`; docs write its paths as `<infra-repo>/...`. See `README.md`.
+`scripts/lib/infra.sh`; docs write its paths as `<infra-repo>/...`. Standard datasets (ODCS
+contracts deployed with an Asset Bundle) live in a separate **standard-datasets repo**, resolved
+by `scripts/lib/repos.sh`, and follow [`docs/dataset-standard.md`](docs/dataset-standard.md).
+See `README.md`.
 
 ## Skill standard (binding)
 
