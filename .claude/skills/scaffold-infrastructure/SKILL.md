@@ -33,6 +33,7 @@ cloud resources.
 - The user wants real Databricks/AWS infrastructure created — that is a later deployment skill
   (for example `create-workspace`), run after CI/CD is set up.
 - The `accelerator` repo's own tooling needs setting up — use `setup-local-env` instead.
+- A new user has no infra repo at all — use `bootstrap-infra-repo`, which runs this scaffold too.
 
 ## Inputs
 

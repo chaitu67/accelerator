@@ -30,7 +30,7 @@ skills:
     kind: bootstrap
     risk: writes-code
     requires: []
-    required_by: [manage-auth]
+    required_by: [bootstrap-infra-repo, manage-auth]
     path: .claude/skills/setup-local-env/SKILL.md
     description: "Sets up or refreshes the accelerator project's local dev environment, a project-scoped Python venv plus the Terraform, AWS, Databricks, and GitHub command-line tools. Use when the user asks to set up, install, or refresh the local environment or toolchain, or before running Python/terraform/aws/databricks/gh commands in this project. Not for cloning sibling repos (use clone-sibling-repos)."
   - name: configure-github-oidc
@@ -46,7 +46,7 @@ skills:
     kind: bootstrap
     risk: writes-code
     requires: [setup-local-env]
-    required_by: []
+    required_by: [bootstrap-infra-repo]
     path: .claude/skills/manage-auth/SKILL.md
     description: "Authenticates every local tool (AWS, Databricks, GitHub, and providers added later) from one gitignored accelerator/.env, preferring browser SSO over keys. Use when credentials are missing or invalid, the user asks to log in, switch workspace or profile, fill .env, or add an integration's credentials. Not for CI auth (use configure-github-oidc)."
   - name: open-terraform-pr
@@ -73,6 +73,14 @@ skills:
     required_by: [create-cicd-workflows]
     path: .claude/skills/setup-remote-backend/SKILL.md
     description: "Moves the infra repo's Terraform state from local disk to a shared remote S3 backend with state locking, so a laptop and GitHub Actions runners use the same state safely. Use when the CI/CD audit reports local state still in use, or the user asks to set up remote Terraform state or a shared backend. Not for CI authentication (use configure-github-oidc)."
+  - name: bootstrap-infra-repo
+    layer: foundation
+    kind: bootstrap
+    risk: writes-infra
+    requires: [setup-local-env, manage-auth]
+    required_by: []
+    path: .claude/skills/bootstrap-infra-repo/SKILL.md
+    description: "Creates a new user's own infra repo on GitHub, records it in accelerator/.env, clones it, and fills it with the Terraform project and framework files so every later skill works against it. Use when a new user has no infra repo yet, or asks to create or bootstrap their infrastructure repo. Not for an infra repo that already exists (use clone-sibling-repos or scaffold-infrastructure)."
   - name: create-cicd-workflows
     layer: foundation
     kind: bootstrap

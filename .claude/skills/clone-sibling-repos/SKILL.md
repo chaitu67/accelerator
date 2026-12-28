@@ -27,6 +27,7 @@ or resets anything that already exists there.
 
 - The user wants the local Python venv or CLI toolchain — use `setup-local-env` instead.
 - The user wants to update a repo that is not a sibling of accelerator — run git directly.
+- The user has no infra repo yet and needs one created — use `bootstrap-infra-repo` instead.
 
 ## Inputs
 
