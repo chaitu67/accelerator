@@ -91,7 +91,7 @@ variable "aws_profile" {
 }
 
 variable "databricks_profile" {
-  description = "~/.databrickscfg profile for the default (non-account) Databricks provider. Populated by `databricks auth login` (OAuth) via the authenticate-databricks skill -- the 'DEFAULT' profile is used unless a workspace host/token override below is set."
+  description = "~/.databrickscfg profile for the default (non-account) Databricks provider. Populated by `databricks auth login` (OAuth) via the manage-auth skill -- the 'DEFAULT' profile is used unless a workspace host/token override below is set."
   type        = string
   default     = "DEFAULT"
 }
@@ -135,7 +135,7 @@ EOF
 cat > "$INFRA_DIR/terraform.tfvars.example" <<'EOF'
 aws_region         = "us-east-1"
 aws_profile        = "default"
-# Default auth: `databricks auth login` (via the authenticate-databricks skill)
+# Default auth: `databricks auth login` (via the manage-auth skill)
 # saves an OAuth profile named DEFAULT to ~/.databrickscfg -- nothing else to set here.
 databricks_profile = "DEFAULT"
 # Only needed to override the profile above with PAT auth instead:

@@ -17,9 +17,8 @@ is scaffold → CI/CD → first real deployment, not scaffold → deployment →
   `databricks/` (or reuses it if it already exists).
 - `check-prerequisites` — read-only audit of everything needed to actually run
   `terraform init/plan/apply` (repo, scaffold, CLI tools, AWS/Databricks authentication). If
-  the AWS or Databricks check fails, drills into its matching sub-skill:
-  - `authenticate-aws` — gets `aws sts get-caller-identity` passing.
-  - `authenticate-databricks` — gets `databricks current-user me` passing.
+  the AWS or Databricks check fails, drills into `manage-auth`, which gets `aws sts get-caller-identity` and
+  `databricks current-user me` passing from the one `.env` file.
 
 ## Convention
 

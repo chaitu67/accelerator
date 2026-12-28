@@ -30,25 +30,9 @@ skills:
     kind: bootstrap
     risk: writes-code
     requires: []
-    required_by: [authenticate-aws, authenticate-databricks]
+    required_by: [manage-auth]
     path: .claude/skills/setup-local-env/SKILL.md
     description: "Sets up or refreshes the accelerator project's local dev environment, a project-scoped Python venv plus the Terraform, AWS, Databricks, and GitHub command-line tools. Use when the user asks to set up, install, or refresh the local environment or toolchain, or before running Python/terraform/aws/databricks/gh commands in this project. Not for cloning sibling repos (use clone-sibling-repos)."
-  - name: authenticate-aws
-    layer: foundation
-    kind: bootstrap
-    risk: read-only
-    requires: [setup-local-env]
-    required_by: []
-    path: .claude/skills/authenticate-aws/SKILL.md
-    description: "Authenticates the AWS CLI so caller-identity checks succeed for the profile the databricks infrastructure Terraform project uses. Use when check-prerequisites reports AWS credentials missing or invalid, or the user asks to log in to or authenticate with AWS for this project. Not for Databricks login (use authenticate-databricks)."
-  - name: authenticate-databricks
-    layer: foundation
-    kind: bootstrap
-    risk: read-only
-    requires: [setup-local-env]
-    required_by: []
-    path: .claude/skills/authenticate-databricks/SKILL.md
-    description: "Authenticates the Databricks CLI and Terraform provider against the target workspace so a current-user check succeeds. Use when check-prerequisites reports Databricks credentials missing or invalid, or the user asks to log in to or authenticate with Databricks for this project. Not for AWS login (use authenticate-aws)."
   - name: configure-github-oidc
     layer: foundation
     kind: bootstrap
@@ -57,6 +41,14 @@ skills:
     required_by: [create-cicd-workflows]
     path: .claude/skills/configure-github-oidc/SKILL.md
     description: "Sets up keyless GitHub Actions authentication to AWS and Databricks for the databricks repo, trusted only by that repo, and records the non-secret CI settings as repo variables. Use when the CI/CD audit reports the OIDC provider, role, or repo variables/secrets missing, or the user asks to set up AWS or Databricks auth for CI/CD. Not for shared Terraform state (use setup-remote-backend)."
+  - name: manage-auth
+    layer: foundation
+    kind: bootstrap
+    risk: writes-code
+    requires: [setup-local-env]
+    required_by: []
+    path: .claude/skills/manage-auth/SKILL.md
+    description: "Authenticates every local tool (AWS, Databricks, GitHub, and providers added later) from one gitignored accelerator/.env, preferring browser SSO over keys. Use when credentials are missing or invalid, the user asks to log in, switch workspace or profile, fill .env, or add an integration's credentials. Not for CI auth (use configure-github-oidc)."
   - name: open-terraform-pr
     layer: foundation
     kind: cross-cutting

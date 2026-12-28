@@ -15,7 +15,7 @@ metadata:
 Answer "am I actually ready to run terraform against `databricks/infrastructure/`?" in one
 read-only pass over every prerequisite, naming the exact fix (usually another skill) for each
 gap. It installs, configures and writes nothing itself; authentication gaps are handed to
-`authenticate-aws` / `authenticate-databricks`.
+`manage-auth`.
 
 ## When to use
 
@@ -23,7 +23,7 @@ gap. It installs, configures and writes nothing itself; authentication gaps are 
 
 - The user asks what is needed to deploy Databricks infrastructure via Terraform.
 - Before running `terraform init`/`plan`/`apply`, to confirm the environment is ready.
-- After `authenticate-aws` or `authenticate-databricks` finishes, to confirm the gap is closed.
+- After `manage-auth` finishes, to confirm the gap is closed.
 
 ### Do not use when
 
@@ -82,7 +82,7 @@ anything required is missing. It checks, in order:
    version satisfies the `required_version` constraint in `versions.tf` (`>= 1.5.0` as scaffolded).
 4. **AWS credentials** — `aws sts get-caller-identity` succeeds for the profile Terraform will use:
    `$AWS_PROFILE`, else `aws_profile` in `terraform.tfvars`, else `default` (the same order as
-   `authenticate-aws`); reports the account, ARN and profile.
+   `manage-auth`); reports the account, ARN and profile.
 5. **Databricks credentials** — `databricks current-user me` succeeds (falls back to checking for
    host/token material if the CLI itself is not installed yet).
 6. **`terraform.tfvars`** present — a `[WARN]`, not `[MISSING]`: every variable it sets has a
@@ -97,10 +97,10 @@ Each `[MISSING]` line names its fix:
 - Repo missing → run `clone-sibling-repos`.
 - Scaffold missing → run `scaffold-infrastructure`.
 - CLI tool missing → run `setup-local-env`.
-- AWS not authenticated (check 4) → hand off to `authenticate-aws` immediately (its script is
-  `authenticate.sh`); it gets `aws sts get-caller-identity` passing.
-- Databricks not authenticated (check 5) → hand off to `authenticate-databricks` immediately (its
-  script is `authenticate.sh`); it gets `databricks current-user me` passing.
+- AWS not authenticated (check 4) → hand off to `manage-auth` immediately
+  (`auth.sh login aws`); it gets `aws sts get-caller-identity` passing.
+- Databricks not authenticated (check 5) → hand off to `manage-auth` immediately
+  (`auth.sh login databricks`); it gets `databricks current-user me` passing.
 
 For the two authentication checks, run the sub-skill rather than just reporting the gap: it does
 what can be done unattended (browser-based SSO/OAuth login) and hands back the exact manual
@@ -132,8 +132,7 @@ prerequisites in place.
 
 ### Always
 
-- Name the exact fix for every gap; delegate authentication gaps to `authenticate-aws` /
-  `authenticate-databricks`.
+- Name the exact fix for every gap; delegate authentication gaps to `manage-auth`.
 - Leave credential setup that needs typed secrets (`aws configure`,
   `databricks configure --token`, generating a Databricks PAT) to the user to run themselves in
   their own terminal — see the sub-skills' own rules.
@@ -152,6 +151,4 @@ prerequisites in place.
 ## References
 
 - `${CLAUDE_SKILL_DIR}/check.sh` — execute: the read-only prerequisite audit.
-- `authenticate-aws` (`authenticate-aws/`) — sub-skill: AWS CLI authentication.
-- `authenticate-databricks` (`authenticate-databricks/`) — sub-skill: Databricks CLI
-  authentication.
+- `manage-auth` (`manage-auth/`) — sub-skill: AWS, Databricks and GitHub authentication from `.env`.

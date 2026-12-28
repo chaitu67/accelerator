@@ -79,7 +79,7 @@ group built, rather than a direct local `terraform apply` or a direct push to `m
   tokens/client secrets) itself — OIDC/Workload Identity Federation removes the need for a
   long-lived key or secret on either side entirely; if the fallback PAT/OAuth-M2M path is used
   instead, that one remaining secret is always a manual `gh secret set` run by the user in their
-  own terminal, matching how `authenticate-aws`/`authenticate-databricks` handle credentials.
+  own terminal, matching how `manage-auth` handles credentials.
 - No skill in this group runs `terraform apply` directly — that only ever happens inside the
   GitHub Actions workflow itself, after its own plan/review gate.
 - No skill in this group pushes directly to `main` or merges a PR — `open-terraform-pr`

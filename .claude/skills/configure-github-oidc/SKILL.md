@@ -32,7 +32,7 @@ whose one secret the user sets themselves.
 
 - CI needs shared Terraform state — use `setup-remote-backend` instead.
 - The workflow files are missing — use `create-cicd-workflows` instead.
-- The user needs local AWS/Databricks login — use `authenticate-aws` / `authenticate-databricks`.
+- The user needs local AWS/Databricks login — use `manage-auth`.
 
 ## Inputs
 
@@ -220,7 +220,7 @@ return to the failing step. Then move on to `create-cicd-workflows`.
 
 - Never create or handle a static AWS access key/secret — OIDC is the only AWS auth path.
 - Never ask the user to paste a Databricks token or OAuth secret into the conversation — always a
-  `gh secret set` command run in their own terminal, matching `authenticate-aws`/`authenticate-databricks`.
+  `gh secret set` command run in their own terminal, matching `manage-auth`.
 - Never trust an entire GitHub org or a `repo:*` / `repo:<owner>/<repo>:*` wildcard.
 - Never delete or narrow an existing OIDC provider, IAM role, service principal, or federation
   policy — only create what's missing and add policy statements ("never overwrite").

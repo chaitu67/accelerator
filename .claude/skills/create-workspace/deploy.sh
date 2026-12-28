@@ -6,7 +6,7 @@
 #   deploy.sh apply             -- applies exactly the reviewed ./tfplan
 #
 # Also checks/triggers ACCOUNT-LEVEL Databricks auth (distinct from the
-# workspace-level auth authenticate-databricks sets up) -- creating a
+# workspace-level auth manage-auth sets up) -- creating a
 # workspace is an account-admin operation against accounts.cloud.databricks.com.
 set -uo pipefail
 

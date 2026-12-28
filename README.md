@@ -29,9 +29,8 @@ The accelerator's own toolchain, the Terraform project, and CI/CD. Runs once per
 | [check-prerequisites](.claude/skills/check-prerequisites/SKILL.md) | bootstrap | read-only | — |
 | [clone-sibling-repos](.claude/skills/clone-sibling-repos/SKILL.md) | bootstrap | writes-code | — |
 | [setup-local-env](.claude/skills/setup-local-env/SKILL.md) | bootstrap | writes-code | — |
-| [authenticate-aws](.claude/skills/authenticate-aws/SKILL.md) | bootstrap | read-only | `setup-local-env` |
-| [authenticate-databricks](.claude/skills/authenticate-databricks/SKILL.md) | bootstrap | read-only | `setup-local-env` |
 | [configure-github-oidc](.claude/skills/configure-github-oidc/SKILL.md) | bootstrap | writes-infra | `check-prerequisites`, `check-cicd-prerequisites` |
+| [manage-auth](.claude/skills/manage-auth/SKILL.md) | bootstrap | writes-code | `setup-local-env` |
 | [open-terraform-pr](.claude/skills/open-terraform-pr/SKILL.md) | cross-cutting | writes-code | `check-cicd-prerequisites` |
 | [scaffold-infrastructure](.claude/skills/scaffold-infrastructure/SKILL.md) | bootstrap | writes-code | `clone-sibling-repos` |
 | [setup-remote-backend](.claude/skills/setup-remote-backend/SKILL.md) | bootstrap | writes-infra | `check-prerequisites` |

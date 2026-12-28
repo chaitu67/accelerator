@@ -31,7 +31,9 @@ jobs:
       - name: Registry up to date
         run: python3 scripts/gen_registry.py --check
       - name: Shellcheck skill scripts
-        run: shellcheck -S warning .claude/skills/*/*.sh scripts/hooks/*.sh
+        run: shellcheck -S warning .claude/skills/*/*.sh .claude/skills/*/providers/*.sh scripts/hooks/*.sh scripts/lib/*.sh
+      - name: .env.example documents every auth adapter key
+        run: bash .claude/skills/manage-auth/auth.sh example-check
 
   template-drift:
     runs-on: ubuntu-latest

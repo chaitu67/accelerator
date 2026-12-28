@@ -82,7 +82,7 @@ echo
 echo "== Checking workspace-level Databricks authentication (profile: $WORKSPACE_PROFILE) =="
 if ! databricks current-user me --profile "$WORKSPACE_PROFILE" >/dev/null 2>&1; then
   echo "Not authenticated (or the configured profile/host can't reach the target workspace)." >&2
-  echo "Run the authenticate-databricks skill, and confirm databricks_host/databricks_profile" >&2
+  echo "Run the manage-auth skill, and confirm databricks_host/databricks_profile" >&2
   echo "in terraform.tfvars actually point at the workspace you want these grants applied against." >&2
   exit 1
 fi

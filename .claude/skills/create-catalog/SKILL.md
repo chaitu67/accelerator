@@ -168,7 +168,7 @@ Escape hatch — **B. Locally**, for a fast plan-review loop:
 bash ${CLAUDE_SKILL_DIR}/deploy.sh plan
 ```
 
-It checks ordinary workspace-level auth only (`authenticate-databricks`; no account-admin OAuth
+It checks ordinary workspace-level auth only (`manage-auth`; no account-admin OAuth
 login, since nothing here is account-level), warns on any `bucket_name` in `catalogs.auto.tfvars`
 already reachable in S3, then runs `terraform init` + `plan -out=tfplan`.
 

@@ -94,7 +94,7 @@ Created in `databricks/infrastructure/` only when the directory did not exist:
   and `hashicorp/aws`.
 - `providers.tf` — AWS and Databricks provider blocks, configured from variables.
 - `variables.tf` — `aws_region`, `aws_profile`, `databricks_profile` (default `"DEFAULT"`, the
-  OAuth profile `authenticate-databricks` sets up), plus optional
+  OAuth profile `manage-auth` sets up), plus optional
   `databricks_host`/`databricks_token` (both default `null`) to override with PAT auth instead.
 - `main.tf` / `outputs.tf` — empty, for later skills to add resources/outputs to.
 - `backend.tf` — commented-out S3 remote backend example. State is local for now; when ready to

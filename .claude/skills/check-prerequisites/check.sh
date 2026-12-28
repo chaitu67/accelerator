@@ -63,7 +63,7 @@ fi
 
 echo
 echo "== 4. AWS credentials =="
-# Same resolution as authenticate-aws: $AWS_PROFILE, else aws_profile in terraform.tfvars (what
+# Legacy resolution until this script reads .env (docs/plans/auth-framework.md, PR 2): $AWS_PROFILE, else aws_profile in terraform.tfvars (what
 # Terraform's AWS provider uses), else default. Checking the ambient profile instead could pass
 # while Terraform fails.
 AWS_PROFILE_NAME="${AWS_PROFILE:-}"
@@ -77,7 +77,7 @@ if command -v aws >/dev/null 2>&1; then
     ARN="$(echo "$IDENTITY" | grep -oE '"Arn": *"[^"]+"' | cut -d'"' -f4)"
     ok "authenticated as $ARN (account $ACCOUNT, profile $AWS_PROFILE_NAME)"
   else
-    bad "'aws sts get-caller-identity --profile $AWS_PROFILE_NAME' failed -> run the authenticate-aws skill"
+    bad "'aws sts get-caller-identity --profile $AWS_PROFILE_NAME' failed -> run the manage-auth skill"
   fi
 else
   warn "aws CLI not installed, skipping credential check (see CLI tools above)"
@@ -89,7 +89,7 @@ if command -v databricks >/dev/null 2>&1; then
   if databricks current-user me >/dev/null 2>&1; then
     ok "authenticated ($(databricks current-user me 2>/dev/null | grep -oE '"userName": *"[^"]+"' | cut -d'"' -f4))"
   else
-    bad "not authenticated ('databricks current-user me' failed) -> run the authenticate-databricks skill"
+    bad "not authenticated ('databricks current-user me' failed) -> run the manage-auth skill"
   fi
 else
   warn "databricks CLI not installed, skipping live auth check (see CLI tools above)"
@@ -102,7 +102,7 @@ else
   elif [ -f "$INFRA_DIR/terraform.tfvars" ] && grep -q '^databricks_host' "$INFRA_DIR/terraform.tfvars" 2>/dev/null; then
     ok "databricks_host set in $INFRA_DIR/terraform.tfvars -- confirm databricks_token is supplied via TF_VAR_databricks_token, not committed to this file"
   else
-    bad "no Databricks host/token found -> run the authenticate-databricks skill"
+    bad "no Databricks host/token found -> run the manage-auth skill"
   fi
 fi
 
