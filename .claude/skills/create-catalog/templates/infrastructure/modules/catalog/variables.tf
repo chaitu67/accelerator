@@ -35,3 +35,9 @@ variable "schemas" {
   type        = list(string)
   default     = []
 }
+
+variable "landing" {
+  description = "Also register s3://<bucket_name>/landing as an external location (<name>-landing), for the landing volume of standard datasets (docs/dataset-standard.md in the accelerator). It sits beside the catalog's managed storage root, s3://<bucket_name>/<name>, because Unity Catalog does not allow an external volume to overlap managed storage. Same bucket and storage credential; no new AWS resources."
+  type        = bool
+  default     = false
+}

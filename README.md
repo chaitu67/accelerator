@@ -74,6 +74,14 @@ Maps a whole organization onto Databricks and rolls it out, then grows it day tw
 | [deploy-line-of-business](.claude/skills/deploy-line-of-business/SKILL.md) | workflow | writes-infra | `discover-line-of-business` |
 | [deploy-organization](.claude/skills/deploy-organization/SKILL.md) | workflow | writes-infra | `plan-org-deployment`, `check-cicd-prerequisites` |
 
+### Data
+
+Data onboarding on top of the platform.
+
+| Skill | Kind | Risk | Requires |
+|---|---|---|---|
+| [setup-landing-zone](.claude/skills/setup-landing-zone/SKILL.md) | workflow | writes-infra | `create-catalog`, `create-volume`, `open-terraform-pr` |
+
 ### Governance
 
 Repo-agnostic checks and authoring rules; no dependency on the other layers.

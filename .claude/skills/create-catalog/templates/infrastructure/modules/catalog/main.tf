@@ -73,6 +73,13 @@ resource "databricks_external_location" "this" {
   credential_name = databricks_storage_credential.this.name
 }
 
+resource "databricks_external_location" "landing" {
+  count           = var.landing ? 1 : 0
+  name            = "${var.name}-landing"
+  url             = "s3://${aws_s3_bucket.catalog_storage.bucket}/landing"
+  credential_name = databricks_storage_credential.this.name
+}
+
 resource "databricks_catalog" "this" {
   name         = var.name
   comment      = var.comment

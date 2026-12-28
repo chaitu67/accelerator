@@ -15,4 +15,5 @@ module "catalog" {
   bucket_force_destroy         = each.value.bucket_force_destroy
   storage_credential_role_name = coalesce(each.value.storage_credential_role_name, "databricks-uc-${each.key}-storage")
   schemas                      = each.value.schemas
+  landing                      = each.value.landing
 }
