@@ -55,6 +55,9 @@ Ask before touching any file; never guess.
 - **Storage credential / IAM role name** (`storage_credential_role_name`) — default
   `databricks-uc-<catalog-slug>-storage`; confirm.
 - **Schema names** (`schemas`) — a list; may be empty and extended later in the same entry.
+- **Landing zone** (`landing`) — default `false`. `true` also registers `s3://<bucket>/landing` as
+  the `<catalog>-landing` external location for standard datasets; set it through
+  `setup-landing-zone` rather than by hand.
 - **`bucket_force_destroy`** — default `false`; `true` only if the user explicitly wants easy
   teardown of a disposable/test catalog.
 - **AWS identity confirmation** — run `aws sts get-caller-identity`; the new IAM role/bucket land

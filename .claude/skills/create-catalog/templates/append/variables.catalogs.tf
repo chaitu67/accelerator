@@ -8,6 +8,7 @@ variable "catalogs" {
     bucket_force_destroy         = optional(bool, false)
     storage_credential_role_name = optional(string)
     schemas                      = optional(list(string), [])
+    landing                      = optional(bool, false)
   }))
   default = {}
 

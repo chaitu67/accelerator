@@ -54,7 +54,7 @@ skills:
     kind: cross-cutting
     risk: writes-code
     requires: [check-cicd-prerequisites]
-    required_by: []
+    required_by: [setup-landing-zone]
     path: .claude/skills/open-terraform-pr/SKILL.md
     description: "Commits pending changes in the infra repo to a branch, pushes it, and opens a pull request against main so the CI plan runs and the change is reviewed instead of pushed straight to main. Use when local Terraform or other infra repo changes are ready to submit, or the user asks to commit, push, or open a PR for them. Not for scaffolding the pipeline itself (use create-cicd-workflows)."
   - name: scaffold-infrastructure
@@ -118,7 +118,7 @@ skills:
     kind: capability
     risk: writes-infra
     requires: [check-prerequisites, check-cicd-prerequisites, create-workspace]
-    required_by: [create-volume, manage-catalog-access]
+    required_by: [create-volume, manage-catalog-access, setup-landing-zone]
     path: .claude/skills/create-catalog/SKILL.md
     description: "Creates Unity Catalog catalogs with schemas, each backed by its own external S3 storage, through Terraform with a reviewed plan before any apply. Use when the user asks to create a catalog, schema, or external storage location, including a second or later catalog. Not for volumes (use create-volume) or group access (use manage-catalog-access)."
   - name: create-volume
@@ -126,7 +126,7 @@ skills:
     kind: capability
     risk: writes-infra
     requires: [check-prerequisites, check-cicd-prerequisites, create-catalog]
-    required_by: []
+    required_by: [setup-landing-zone]
     path: .claude/skills/create-volume/SKILL.md
     description: "Creates Unity Catalog volumes, managed or external, inside an existing catalog and schema for file and non-tabular storage, through Terraform with a reviewed plan before any apply. Use when the user asks to create a Unity Catalog volume. Not for catalogs or schemas (use create-catalog) or access grants (use manage-catalog-access)."
   - name: manage-catalog-access
@@ -233,6 +233,14 @@ skills:
     required_by: []
     path: .claude/skills/deploy-organization/SKILL.md
     description: "Executes the next line of an organization's deployment plan by making the real Terraform change with the org's pattern mechanism, opening a reviewed PR for it, and checking the line off. Use when the user wants to start or continue building an organization from its deployment plan, one PR at a time. Not for planning the rollout (use plan-org-deployment)."
+  - name: setup-landing-zone
+    layer: data
+    kind: workflow
+    risk: writes-infra
+    requires: [create-catalog, create-volume, open-terraform-pr]
+    required_by: []
+    path: .claude/skills/setup-landing-zone/SKILL.md
+    description: "Sets up a domain's landing zone for standard datasets: the <env>_<domain> catalog with landing and standard schemas plus the landing.files volume where source files arrive, in two PRs. Use when the user wants files to land somewhere for a new domain, or before onboarding the first standard dataset of a domain. Not for one-off catalogs or volumes (use create-catalog or create-volume)."
   - name: audit-repo-security
     layer: governance
     kind: cross-cutting

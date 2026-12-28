@@ -134,6 +134,22 @@ hyphens would force backtick-quoting every reference.
 This applies to the *effective* name -- the `name` field in a `volumes.auto.tfvars` entry, or the
 map key itself when `name` is omitted (see `create-volume`'s `SKILL.md`).
 
+## Standard datasets: schemas, landing volume, tables
+
+Standard (file-load) datasets use fixed names inside each `<env>_<domain>` catalog (full rules
+in the accelerator's `docs/dataset-standard.md`):
+
+| Object | Name |
+|---|---|
+| Schema for landing files | `landing` |
+| Landing volume (EXTERNAL, at `s3://<catalog bucket>/landing`) | `landing.files` |
+| Landing folder per dataset | `/Volumes/<env>_<domain>/landing/files/<source>/<dataset>/` |
+| Schema for standard tables | `standard` |
+| Standard table | `standard.<source>_<dataset>` (lower snake case, e.g. `standard.crm_customers`) |
+
+The catalog's `landing = true` setting registers the `<catalog>-landing` external location the
+volume needs.
+
 ## What this project actually enforces today
 
 `catalogs` (via `create-catalog`), `groups` with `type = acl` (via
