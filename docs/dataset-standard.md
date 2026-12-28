@@ -127,6 +127,10 @@ The standard-datasets repo is a Databricks Asset Bundle with three targets:
 - **A rejected file fails the run, once.** The load task has no retries and serverless
   auto-optimization off: a retry would find the file already moved to `_rejected/` and report
   success. The job definition sets no `pause_status`, so `personal` copies stay paused.
+- **Tested at three levels.** Every PR runs the unit tests: contract rules, the loader's
+  read/cast/check/move logic on a local Spark, and guards on each `resources/*.job.yml` (the
+  settings above). After every `dev` deploy, `scripts/smoke.sh dev` lands the fixtures in
+  `tests/smoke/<domain>/<source>/<dataset>/{loaded,rejected}/` and checks where each ended up.
 - **The CI identity is least privilege.** It has workspace USER access, set through Terraform
   `user_service_principals`, and data access through the domain's `acl_<env>_<domain>_writer`
   group. It is never a workspace or account admin.

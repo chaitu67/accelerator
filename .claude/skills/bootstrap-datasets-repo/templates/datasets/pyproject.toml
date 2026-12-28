@@ -7,6 +7,8 @@ dependencies = ["pyyaml>=6"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "jsonschema>=4.18"]
+# Local Spark for tests/test_loader_spark.py (needs Java 17+); CI installs it.
+spark = ["pyspark>=4.0,<5"]
 
 [build-system]
 requires = ["setuptools>=68"]

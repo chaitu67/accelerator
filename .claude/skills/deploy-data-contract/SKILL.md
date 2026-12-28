@@ -143,11 +143,20 @@ landing, `_archive` and `_rejected` folders. A run fails, without retrying, when
 rejected. The file and a `.reason.txt` are then in
 `_rejected/<source>/<dataset>/<date>/`.
 
+Then add the dataset's smoke fixtures, so every later dev deploy re-proves it: one file that
+must load and one that must be rejected, in
+`<datasets-repo>/tests/smoke/<domain>/<source>/<dataset>/{loaded,rejected}/`, in the same PR as
+the job or a follow-up. Rows in the `loaded` file land in the dev table on every deploy, so use
+one fictional sentinel key that a `merge` rewrites in place. Check them before pushing with
+`DATABRICKS_CONFIG_PROFILE=<profile> bash scripts/smoke.sh dev` in the datasets repo.
+
 ## Outputs
 
 ### Files changed
 
 - `<datasets-repo>/resources/<domain>.job.yml` — the job; committed through the PR.
+- `<datasets-repo>/tests/smoke/<domain>/<source>/<dataset>/{loaded,rejected}/` — smoke
+  fixtures; committed.
 - `<infra-repo>/infrastructure/groups.auto.tfvars` — the writer group's
   `member_service_principals` (Step 1, via `manage-catalog-access`).
 
@@ -164,6 +173,8 @@ rejected. The file and a `.reason.txt` are then in
 - `deploy.sh status <env> <domain>` shows a `loaded` row in `load_log` for the landed file, the
   table's count matches, and the landing folder is empty.
 - `DESCRIBE TABLE EXTENDED` shows `contract.id` and `contract.version` in the table properties.
+- The datasets repo's `deploy` workflow shows `PASS` for every smoke fixture after the merge.
+- `tests/test_resources.py` passes: the PR's `validate` check runs it on every job file.
 
 ## Rules
 
@@ -193,6 +204,8 @@ rejected. The file and a `.reason.txt` are then in
   pauses only triggers whose status is unset, so the template leaves it out.
 - **The personal target writes the shared dev tables.** It runs with `env: dev`. Use fictional
   files, and expect them in dev's `load_log`.
+- **A smoke run fails the loader run on purpose.** The `rejected` fixture makes the run right
+  after each dev deploy end as failed. The smoke step's result is what counts.
 - **Moving files re-fires the trigger.** Archiving or rejecting a file changes the volume and
   can start one more run, which finds nothing to load and ends quickly.
 
