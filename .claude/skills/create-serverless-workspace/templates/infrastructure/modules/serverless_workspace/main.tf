@@ -13,6 +13,14 @@ resource "databricks_mws_workspaces" "this" {
   aws_region     = var.aws_region
   compute_mode   = "SERVERLESS"
   pricing_tier   = var.pricing_tier
+
+  # Importing a workspace created outside Terraform leaves compute_mode unset in state (the
+  # provider only reads back effective_compute_mode) and records the Databricks-assigned
+  # deployment_name. Both are ForceNew, so without this an import plans a destroy/recreate.
+  # Neither can change on a live workspace anyway.
+  lifecycle {
+    ignore_changes = [compute_mode, deployment_name]
+  }
 }
 
 # Account-admin status alone does not grant workspace access -- each principal must be
