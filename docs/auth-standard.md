@@ -34,6 +34,10 @@ a browser login:
 Browser-login tokens stay in each tool's own cache; `.env` only selects them. `key` is used only
 where `sso` is not available.
 
+Databricks before the first workspace: leave `DATABRICKS_WORKSPACE_HOST` blank. `check` and
+`login` then cover the account only, and Terraform gets no workspace `-var` flags. At least one of
+`DATABRICKS_ACCOUNT_ID` and `DATABRICKS_WORKSPACE_HOST` must be set.
+
 | Provider | sso | key |
 |---|---|---|
 | aws | IAM Identity Center, `aws sso login` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |

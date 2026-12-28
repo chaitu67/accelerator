@@ -82,11 +82,14 @@ auth_terraform_vars() {
 
   case "${DATABRICKS_AUTH_METHOD:-sso}" in
     sso)
-      env_require DATABRICKS_WORKSPACE_PROFILE DATABRICKS_WORKSPACE_HOST || return 1
-      _auth_no_space DATABRICKS_WORKSPACE_PROFILE "$DATABRICKS_WORKSPACE_PROFILE" || return 1
-      _auth_no_space DATABRICKS_WORKSPACE_HOST "$DATABRICKS_WORKSPACE_HOST" || return 1
-      args="$args -var=databricks_profile=$DATABRICKS_WORKSPACE_PROFILE"
-      args="$args -var=databricks_host=$DATABRICKS_WORKSPACE_HOST"
+      # No workspace yet: only the account provider is used, so pass no workspace vars.
+      if [ -n "${DATABRICKS_WORKSPACE_HOST:-}" ]; then
+        env_require DATABRICKS_WORKSPACE_PROFILE || return 1
+        _auth_no_space DATABRICKS_WORKSPACE_PROFILE "$DATABRICKS_WORKSPACE_PROFILE" || return 1
+        _auth_no_space DATABRICKS_WORKSPACE_HOST "$DATABRICKS_WORKSPACE_HOST" || return 1
+        args="$args -var=databricks_profile=$DATABRICKS_WORKSPACE_PROFILE"
+        args="$args -var=databricks_host=$DATABRICKS_WORKSPACE_HOST"
+      fi
       if [ -n "${DATABRICKS_ACCOUNT_PROFILE:-}" ]; then
         _auth_no_space DATABRICKS_ACCOUNT_PROFILE "$DATABRICKS_ACCOUNT_PROFILE" || return 1
         args="$args -var=databricks_account_profile=$DATABRICKS_ACCOUNT_PROFILE"

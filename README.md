@@ -6,6 +6,9 @@ sibling **infra repo**, cloned alongside this one via `clone-sibling-repos`. Whi
 is set in your `.env` (`INFRA_REPO_URL` / `INFRA_REPO_DIR`), defaulting to the first entry of
 `.claude/skills/clone-sibling-repos/repos.txt`.
 
+**New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md)**: every step from an empty
+AWS/Databricks/GitHub setup to your first workspace, marked as yours or a skill's.
+
 ## How skills are organized
 
 Every skill is one folder, `.claude/skills/<name>/SKILL.md`, and follows
