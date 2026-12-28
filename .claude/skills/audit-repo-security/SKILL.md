@@ -77,7 +77,8 @@ bash ${CLAUDE_SKILL_DIR}/scan.sh [path-to-target-repo]
 
 Defaults to the current directory. Prints raw, unscored signal to stdout in labelled sections:
 repo settings (visibility, secret scanning/Dependabot/push-protection status, branch protection,
-environment protection rules), a hardcoded-secrets grep, GitHub Actions workflow
+environment protection rules), a hardcoded-secrets grep, local credential files (tracked `.env`
+files, whether `.env` is gitignored, its local mode), GitHub Actions workflow
 permissions/pinning/trigger-type audit, Terraform/IaC presence (running `checkov` locally if
 installed, else falling back to the most recent CI scan's PR comment if `gh`/a PR exists), and AWS
 S3 bucket hardening (public-access block, encryption, versioning) for any bucket name found
@@ -119,6 +120,11 @@ two S3 buckets is one root cause, one deduction, noted as affecting N resources)
 | HIGH | −10 | Real risk, not immediately exploitable: a free/available hardening control left off on a public-facing repo (secret scanning, Dependabot), overly broad IAM/OIDC trust, disabled required review on a shared branch. |
 | MEDIUM | −5 | Real gap, low immediate risk, mostly defense-in-depth/audit-trail: missing S3 versioning/encryption/access-logging on an already access-blocked bucket, a Checkov check failing outside the target's own curated gate list. |
 | LOW | −2 | Cosmetic, process-only, or already-mitigated-elsewhere gaps. |
+
+Local credential files (`== LOCAL CREDENTIAL FILES ==`): a tracked `.env` (or `.env.*` other
+than an example) is CRITICAL if it holds a live credential and HIGH otherwise; a repo that ships
+`.env.example` but does not gitignore `.env` is MEDIUM; a local `.env` readable by others (mode
+not 600/400) is LOW. Never open `.env` to check its contents: judge from the scan output only.
 
 Map the final number to a band for the headline: **90–100 Excellent, 75–89 Good, 60–74 Fair,
 40–59 Poor, <40 Critical.**

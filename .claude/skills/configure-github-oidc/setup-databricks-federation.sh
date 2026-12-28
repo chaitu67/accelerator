@@ -171,7 +171,7 @@ fi
 
 echo
 echo "== Repo variable: DATABRICKS_CLIENT_ID =="
-if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+if command -v gh >/dev/null 2>&1 && bash "$MANAGE_AUTH" check github >/dev/null 2>&1; then
   gh variable set DATABRICKS_CLIENT_ID --repo "$REPO_SLUG" --body "$SP_APP_ID"
   echo "set DATABRICKS_CLIENT_ID = $SP_APP_ID (not a secret -- an application ID, safe as a"
   echo "plain repo variable; it grants no access without a matching federation policy)."

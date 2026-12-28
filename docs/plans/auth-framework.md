@@ -24,7 +24,7 @@ Agreed 2026-12-28. Standard: [`docs/auth-standard.md`](../auth-standard.md).
    `init.sh` source `env.sh`. Deploy scripts pass `TF_VAR_aws_profile`,
    `TF_VAR_databricks_profile`, `TF_VAR_databricks_account_profile` (or the key-method
    equivalents) from `.env`. In AWS key mode, no profile is passed.
-3. **Enforce** — `lint_skills.py` fails a skill script that reads `~/.aws/credentials` or
+3. **Enforce** (done) — `lint_skills.py` fails a skill script that reads `~/.aws/credentials` or
    `~/.databrickscfg` or hardcodes a profile; `audit-repo-security` checks `.env` is ignored and
    untracked.
 4. **databricks repo** — drop `aws_profile`, `databricks_profile`, `databricks_account_profile`

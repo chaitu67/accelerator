@@ -77,6 +77,20 @@ exports the variables they read themselves (`AWS_PROFILE`, access keys, `GH_TOKE
 
 ## 5. Rules
 
+Rules 1 and the login rule are enforced by `scripts/lint_skills.py` on every skill script except
+`manage-auth` (which owns the tools' config) and `setup-local-env` (installs only). Comments,
+`echo`/`printf` text and heredoc bodies are not checked. A script fails if it:
+
+- reads `~/.databrickscfg`, `~/.aws/credentials` or `~/.aws/config`;
+- passes a literal profile (`--profile ACCOUNT`, `-p DEFAULT`, `--profile default`) or sets
+  `AWS_PROFILE=` to a literal;
+- greps `aws_profile`/`databricks_profile`/`databricks_account_profile` out of a tfvars file;
+- runs `gh auth login|status`, `databricks auth login`, `aws sso login` or `aws configure`;
+- calls `aws`, `databricks` or `gh` without sourcing `scripts/lib/auth.sh`.
+
+`audit-repo-security` reports tracked `.env` files, whether `.env` is gitignored, and its mode.
+
+
 1. Scripts read credentials and auth settings only through `scripts/lib/env.sh`. No script reads
    `~/.aws/credentials` or `~/.databrickscfg` directly or hardcodes a profile name (adapters
    excepted: they own their tool's config).
