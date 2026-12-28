@@ -4,17 +4,15 @@
 # the default `databricks` provider in providers.tf, which talks to one
 # already-existing workspace.
 #
-# Local use: an ACCOUNT ADMIN runs, in their own terminal or via the
-# create-workspace skill's deploy.sh (which triggers this automatically):
-#   databricks auth login --host https://accounts.cloud.databricks.com \
-#     --account-id <databricks_account_id> --profile ACCOUNT
-# This opens a browser for OAuth login and saves the result to the profile
-# named by databricks_account_profile below.
+# Local use: an ACCOUNT ADMIN logs in through the accelerator's manage-auth skill, which reads
+# DATABRICKS_ACCOUNT_ID / DATABRICKS_ACCOUNT_PROFILE from accelerator/.env and runs the browser
+# OAuth login (`databricks auth login --account-id ...`). The accelerator's deploy scripts then
+# pass that profile as -var databricks_account_profile=...; nothing goes in a tfvars file.
 #
 # CI use (GitHub Actions, via configure-github-oidc): same
 # databricks_auth_type/databricks_client_id vars as the default provider in
 # providers.tf -- profile is left null under github-oidc so it doesn't try to
-# load a local ~/.databrickscfg profile that doesn't exist on a CI runner.
+# load a local CLI profile that does not exist on a CI runner.
 # The federation policy trusting this service principal must include a
 # subject covering whatever triggers this (pull_request / environment:<name>)
 # for account-level calls to succeed, same as workspace-level ones.
@@ -28,12 +26,12 @@ provider "databricks" {
 }
 
 variable "databricks_account_id" {
-  description = "Databricks account ID (Account Console > top right, or `cat ~/.databrickscfg` after any account-level login). Required to create a workspace. Value lives in the committed account.auto.tfvars -- not secret, and CI needs it too."
+  description = "Databricks account ID (Account Console > top right). Required to create a workspace. Lives in the committed account.auto.tfvars; must match DATABRICKS_ACCOUNT_ID in the accelerator's .env."
   type        = string
 }
 
 variable "databricks_account_profile" {
-  description = "~/.databrickscfg profile used for account-level auth. Created by `databricks auth login --host https://accounts.cloud.databricks.com --account-id <id> --profile <this>`."
+  description = "Databricks CLI profile for account-level auth (local runs only; null under github-oidc). Set by the accelerator's deploy scripts from DATABRICKS_ACCOUNT_PROFILE in accelerator/.env via -var; do not set it in a tfvars file."
   type        = string
   default     = "ACCOUNT"
 }

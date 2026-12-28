@@ -93,20 +93,20 @@ Created in `databricks/infrastructure/` only when the directory did not exist:
 - `versions.tf` — Terraform version constraint plus required providers: `databricks/databricks`
   and `hashicorp/aws`.
 - `providers.tf` — AWS and Databricks provider blocks, configured from variables.
-- `variables.tf` — `aws_region`, `aws_profile`, `databricks_profile` (default `"DEFAULT"`, the
-  OAuth profile `manage-auth` sets up), plus optional
-  `databricks_host`/`databricks_token` (both default `null`) to override with PAT auth instead.
+- `variables.tf` — `aws_region`, plus the local-auth inputs `aws_profile`, `databricks_profile`
+  (default `"DEFAULT"`) and `databricks_host`, which the deploy scripts set from `accelerator/.env` via `-var`
+  (`manage-auth`; never in a tfvars file), and `databricks_token` (default `null`).
 - `main.tf` / `outputs.tf` — empty, for later skills to add resources/outputs to.
 - `backend.tf` — commented-out S3 remote backend example. State is local for now; when ready to
   move to a remote backend, fill in the values and run `terraform init -migrate-state`.
-- `terraform.tfvars.example` — example non-secret values to copy to `terraform.tfvars`.
+- `terraform.tfvars.example` — optional non-auth overrides (`aws_region`); says auth lives in `.env`.
 - `.gitignore` — standard Terraform ignores (state files, `.terraform/`, `terraform.tfvars`).
 
 ### Report to the user
 
 - The `infrastructure/` path, and whether it was created or reused as-is.
-- Next step: copy `terraform.tfvars.example` to `terraform.tfvars`, then run
-  `check-prerequisites`.
+- Next step: run `manage-auth` to create and fill `accelerator/.env`, then `check-prerequisites`.
+  `terraform.tfvars` is optional (only to override `aws_region`).
 
 ## Verification
 
