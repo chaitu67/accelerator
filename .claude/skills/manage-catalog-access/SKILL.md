@@ -67,6 +67,12 @@ grants later (or the reverse, if the group exists).
   `SELECT`, `MODIFY`, `CREATE_TABLE`, `CREATE_SCHEMA` (catalog-level only). No default: ask what
   access the group actually needs; over-granting is a real security decision.
 
+**For each service principal that needs workspace entitlements** (e.g. a deploying CI identity):
+
+- **Application ID** — the map key in `entitlements.auto.tfvars`. The principal must already be
+  assigned to the workspace (`user_service_principals` / `admin_service_principals`).
+- **Entitlements** — `workspace_access` (default `true`); `databricks_sql_access` only when asked.
+
 ### From the repo
 
 - `<infra-repo>/infrastructure/account.auto.tfvars` — `databricks_account_id`, reused.
@@ -190,6 +196,8 @@ grants.
 
 - `<infra-repo>/infrastructure/groups.auto.tfvars` — group entries; committed.
 - `<infra-repo>/infrastructure/catalog_access.auto.tfvars` — grant entries; committed.
+- `<infra-repo>/infrastructure/entitlements.auto.tfvars` — service principal entitlements;
+  committed.
 - First run only: `modules/group/*.tf`, `groups.tf`, `catalog_access.tf`, `variables.tf`,
   `outputs.tf`; committed.
 - `<infra-repo>/infrastructure/tfplan` — local plan file (option B); deleted after apply.

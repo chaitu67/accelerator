@@ -77,6 +77,22 @@ else
   WROTE_ANY=1
 fi
 
+if [ -f "$INFRA_DIR/workspace_entitlements.tf" ]; then
+  echo "workspace_entitlements.tf already exists -- reusing it as-is, not overwritten."
+else
+  cat "$TEMPLATES/infrastructure/workspace_entitlements.tf" > "$INFRA_DIR/workspace_entitlements.tf"
+  echo "Created $INFRA_DIR/workspace_entitlements.tf"
+  WROTE_ANY=1
+fi
+
+if grep -q '^variable "service_principal_entitlements"' "$INFRA_DIR/variables.tf" 2>/dev/null; then
+  echo "variables.tf already declares the service_principal_entitlements map -- not touched."
+else
+  cat "$TEMPLATES/append/variables.service_principal_entitlements.tf" >> "$INFRA_DIR/variables.tf"
+  echo "Appended the service_principal_entitlements variable to $INFRA_DIR/variables.tf"
+  WROTE_ANY=1
+fi
+
 if grep -q '^variable "catalog_grants"' "$INFRA_DIR/variables.tf" 2>/dev/null; then
   echo "variables.tf already declares the catalog_grants map -- not touched."
 else

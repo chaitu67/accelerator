@@ -125,6 +125,7 @@ cmd_populate() {
   write_tfvars_absent volumes.auto.tfvars volumes create-volume
   write_tfvars_absent groups.auto.tfvars groups manage-catalog-access
   write_tfvars_absent catalog_access.auto.tfvars catalog_grants manage-catalog-access
+  write_tfvars_absent entitlements.auto.tfvars service_principal_entitlements manage-catalog-access
 
   echo "== pattern 01 (build-pattern-module templates)"
   copy_tree_absent "$PATTERN_TPL/infrastructure" "$INFRA_DIR"
