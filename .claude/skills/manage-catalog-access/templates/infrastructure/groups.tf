@@ -11,6 +11,7 @@ module "group" {
     databricks.mws = databricks.mws
   }
 
-  name          = each.key
-  member_emails = each.value.member_emails
+  name                      = each.key
+  member_emails             = each.value.member_emails
+  member_service_principals = each.value.member_service_principals
 }

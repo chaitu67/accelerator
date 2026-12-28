@@ -8,3 +8,9 @@ variable "member_emails" {
   type        = list(string)
   default     = []
 }
+
+variable "member_service_principals" {
+  description = "Application IDs (client IDs, not secrets) of existing account service principals to add as members, e.g. a deploying CI identity that needs the group's data access. Looked up, never provisioned."
+  type        = list(string)
+  default     = []
+}

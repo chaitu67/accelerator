@@ -56,6 +56,9 @@ grants later (or the reverse, if the group exists).
 - **Member emails** (`member_emails`) — existing Databricks account users only. Confirm each is a
   real account user; a typo fails at apply with a "user not found" error from the
   `databricks_user` data source. Default: empty list.
+- **Member service principals** (`member_service_principals`) — application IDs of existing
+  account service principals, e.g. a datasets repo's CI identity that must write the domain's
+  tables (`deploy-data-contract`). Looked up, never created. Default: empty list.
 
 **For each grant:**
 
@@ -231,8 +234,8 @@ grants.
 - Never apply locally (`deploy.sh apply`) unless the user explicitly overrides the repo rule in
   those words; never auto-apply; never `terraform destroy` unless asked in those words.
 - Never claim a catalog grant gives workspace login/UI access.
-- Never create Databricks account users — `member_emails` are only looked up via the
-  `databricks_user` data source.
+- Never create Databricks account users or service principals — `member_emails` and
+  `member_service_principals` are only looked up via data sources.
 - Never default to a broad privilege set (e.g. `ALL_PRIVILEGES`) "to be safe".
 - Never guess which workspace grants land in.
 - Never target both a catalog and a schema in one `catalog_grants` entry.

@@ -124,6 +124,9 @@ The standard-datasets repo is a Databricks Asset Bundle with three targets:
   It loads files one at a time and moves each to `_archive/` or `_rejected/` (section 4). It
   logs every file to `<env>_<domain>.landing.load_log`. `deploy-data-contract` writes the job
   definition.
+- **A rejected file fails the run, once.** The load task has no retries and serverless
+  auto-optimization off: a retry would find the file already moved to `_rejected/` and report
+  success. The job definition sets no `pause_status`, so `personal` copies stay paused.
 - **The CI identity is least privilege.** It has workspace USER access, set through Terraform
   `user_service_principals`, and data access through the domain's `acl_<env>_<domain>_writer`
   group. It is never a workspace or account admin.

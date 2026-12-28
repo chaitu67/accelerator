@@ -21,3 +21,19 @@ resource "databricks_group_member" "this" {
   group_id  = databricks_group.this.id
   member_id = data.databricks_user.members[each.key].id
 }
+
+# Service principals as members (e.g. a CI identity that deploys and runs jobs), looked up at
+# account level by application ID. A separate resource from the user members above, so adding
+# the first service principal never changes an existing membership's address.
+data "databricks_service_principal" "members" {
+  for_each       = toset(var.member_service_principals)
+  provider       = databricks.mws
+  application_id = each.value
+}
+
+resource "databricks_group_member" "service_principals" {
+  for_each  = toset(var.member_service_principals)
+  provider  = databricks.mws
+  group_id  = databricks_group.this.id
+  member_id = data.databricks_service_principal.members[each.key].id
+}
