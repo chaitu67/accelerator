@@ -1,0 +1,46 @@
+# Loader job for the __DOMAIN__ domain's standard datasets (docs/dataset-standard.md).
+# Generated once by the accelerator's deploy-data-contract; every contract in
+# contracts/__DOMAIN__/ is loaded by this one job, so a new dataset needs no change here.
+#
+# A file landing anywhere under the domain's landing volume starts a run; the run loads every
+# waiting file of every contract, one file at a time, then exits. On the shared targets it runs
+# as the CI service principal (databricks.yml run_as).
+#   - No pause_status: development mode (`personal`) pauses only triggers that leave it unset, so
+#     a personal copy never races the shared job for files; the shared targets run unpaused.
+#   - No retries, and serverless auto-optimization off: a retry after files moved would report a
+#     clean run and hide the rejects, and a load is not safe to repeat halfway.
+resources:
+  jobs:
+    standard___DOMAIN___loader:
+      name: standard___DOMAIN___loader
+      description: Loads files landed in /Volumes/${var.env}___DOMAIN__/landing/files/ into ${var.env}___DOMAIN__.standard, as each contract in contracts/__DOMAIN__/ says.
+      max_concurrent_runs: 1
+      queue:
+        enabled: true
+      trigger:
+        file_arrival:
+          url: /Volumes/${var.env}___DOMAIN__/landing/files/
+          min_time_between_triggers_seconds: 60
+      tasks:
+        - task_key: load
+          environment_key: default
+          max_retries: 0
+          disable_auto_optimization: true
+          spark_python_task:
+            python_file: ../src/load_domain.py
+            parameters:
+              - --contracts
+              - ${workspace.file_path}/contracts/__DOMAIN__
+              - --env
+              - ${var.env}
+              - --src
+              - ${workspace.file_path}/src
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies:
+              - pyyaml>=6
+      tags:
+        domain: __DOMAIN__
+        managed_by: standard-datasets
