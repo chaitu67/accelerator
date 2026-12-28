@@ -1,0 +1,109 @@
+# Test fixture: a complete, valid contract with fictional data. Real contracts live in
+# contracts/<domain>/ and are written by the accelerator's draft-data-contract skill.
+apiVersion: v3.0.2
+kind: DataContract
+id: 6f1c2f0e-8a52-4c39-9a57-0d6a3c1e2b10
+name: crm_customers
+version: 1.0.0
+status: draft
+domain: sales
+dataProduct: crm
+description:
+  purpose: Customers exported daily from the CRM.
+  usage: Customer counts and joins to orders.
+  limitations: Fictional sample data.
+schema:
+  - name: crm_customers
+    physicalName: standard.crm_customers
+    physicalType: table
+    logicalType: object
+    description: One row per customer.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+    properties:
+      - name: customer_id
+        logicalType: string
+        physicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        unique: true
+        classification: internal
+        description: CRM customer identifier.
+        examples: ["C-0001"]
+        quality:
+          - type: library
+            metric: duplicateValues
+            mustBe: 0
+      - name: email
+        logicalType: string
+        physicalType: string
+        required: true
+        primaryKey: false
+        unique: false
+        classification: confidential
+        description: Customer email address (PII).
+        examples: ["ada@example.com"]
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+      - name: signup_date
+        logicalType: date
+        physicalType: date
+        required: false
+        primaryKey: false
+        unique: false
+        classification: internal
+        description: Date the customer signed up.
+        examples: ["2026-01-15"]
+      - name: lifetime_value
+        logicalType: number
+        physicalType: decimal(12,2)
+        required: false
+        primaryKey: false
+        unique: false
+        classification: internal
+        description: Total spend to date.
+        examples: ["1250.50"]
+servers:
+  - server: dev
+    type: databricks
+    environment: dev
+    catalog: dev_sales
+    schema: standard
+team:
+  - username: example-owner
+    role: owner
+  - username: example-steward
+    role: steward
+roles:
+  - role: acl_dev_sales_reader
+    access: read
+  - role: acl_dev_sales_writer
+    access: write
+support:
+  - channel: github-issues
+    url: https://github.com/example/standard-datasets/issues
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: d
+  - property: latency
+    value: 4
+    unit: h
+customProperties:
+  - property: landingPath
+    value: /Volumes/${env}_sales/landing/files/crm/customers/
+  - property: fileFormat
+    value: csv
+  - property: fileOptions
+    value:
+      header: "true"
+      delimiter: ","
+  - property: loadType
+    value: merge
+  - property: schemaEvolution
+    value: fail

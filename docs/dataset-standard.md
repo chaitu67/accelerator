@@ -29,7 +29,7 @@ from what its contract says.
   location sits beside the catalog's managed storage root (`s3://<bucket>/<catalog>/`), not
   inside it, because Unity Catalog does not allow an external volume to overlap managed storage.
   It reuses the catalog's bucket and storage credential.
-- **Data side (standard-datasets repo, Asset Bundle).** Tables, the generic pipeline and jobs.
+- **Data side (standard-datasets repo, Asset Bundle).** Tables, the generic loader and its jobs.
   The repo is found through `scripts/lib/repos.sh` (`DATASETS_REPO_URL` / `DATASETS_REPO_DIR` in
   `.env`; default `<infra repo name>-standard-datasets` next to the accelerator).
 - `<source>` and `<dataset>` are lower snake case (`crm`, `customers`), so the table is
@@ -56,7 +56,7 @@ the dataset: its table, pipeline, quality checks and grants are all derived from
 | `schema[0]` | one object; `name` = `<source>_<dataset>`, `physicalName` = `standard.<source>_<dataset>`, `physicalType: table` |
 | `schema[0].properties[]` | per column: `name`, `logicalType`, `physicalType`, `required`, `primaryKey` (+ `primaryKeyPosition`), `unique`, `classification` (`public` / `internal` / `confidential` / `restricted`; PII is at least `confidential`), `description`, `examples` |
 | `quality[]` | at least: row count > 0; not null on every `required` column; uniqueness on the primary key |
-| `servers[]` | one per environment: `type: databricks`, `environment`, `host`, `catalog`, `schema: standard` |
+| `servers[]` | one per environment: `type: databricks`, `environment`, `catalog`, `schema: standard`; `host` optional (the deploy target supplies it, and the repo may be public) |
 | `team` | owner and steward, with GitHub logins |
 | `roles[]` | access as the existing groups `acl_<env>_<domain>_<reader/writer/owner>` |
 | `support` | where consumers ask questions |
@@ -67,7 +67,7 @@ the dataset: its table, pipeline, quality checks and grants are all derived from
 
 | Property | Values |
 |---|---|
-| `landingPath` | `/Volumes/<env>_<domain>/landing/files/<source>/<dataset>/` (the `<env>` part is replaced per target) |
+| `landingPath` | `/Volumes/${env}_<domain>/landing/files/<source>/<dataset>/`, with the literal token `${env}`, which the loader replaces per target |
 | `fileFormat` | `csv`, `json`, `parquet` |
 | `fileOptions` | format options, e.g. `header`, `delimiter`, `encoding` |
 | `loadType` | `full`, `append` or `merge`; see section 4 |
@@ -99,7 +99,25 @@ approval, the same gate as Terraform applies.
 
 ## 6. Deploying
 
-The standard-datasets repo is a Databricks Asset Bundle. Each workspace is a bundle **target**
-(`dev`, `prod`), and each target's host and catalog environment are set in `databricks.yml`.
-`deploy-data-contract` deploys a contract to the target the user names. CI deploys `prod` on
-merge, behind the approval gate. A local deploy is allowed for `dev` only.
+The standard-datasets repo is a Databricks Asset Bundle with three targets:
+
+| Target | Who deploys | What it is |
+|---|---|---|
+| `personal` | a person, locally | development mode: resources prefixed with the person's name, triggers paused |
+| `dev` | CI, on merge to `main` | the shared dev copy |
+| `prod` | CI, after `dev`, behind the `production` environment approval | the shared prod copy |
+
+- **Shared targets run as the CI service principal.** `dev` and `prod` live in its home folder
+  and their jobs run as it, so there is one copy per workspace and nobody else can change the
+  code that runs. A person deploying `-t dev` from a laptop fails by design.
+- **No host in the repo.** `databricks.yml` holds no workspace host. CI reads it from the
+  `DATABRICKS_HOST` variable (repo level, or per GitHub environment); locally it comes from
+  `.env` or a CLI profile.
+- **The loader is one job per domain.** It is a serverless job, triggered when a file lands in
+  the domain's landing volume, that runs the generic loader for every contract of that domain.
+  It loads files one at a time and moves each to `_archive/` or `_rejected/` (section 4). It
+  logs every file to `<env>_<domain>.landing.load_log`. `deploy-data-contract` writes the job
+  definition.
+- **The CI identity is least privilege.** It has workspace USER access, set through Terraform
+  `user_service_principals`, and data access through the domain's `acl_<env>_<domain>_writer`
+  group. It is never a workspace or account admin.

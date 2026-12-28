@@ -18,4 +18,5 @@ module "serverless_workspace" {
   pricing_tier             = each.value.pricing_tier
   admin_emails             = each.value.admin_emails
   admin_service_principals = each.value.admin_service_principals
+  user_service_principals  = each.value.user_service_principals
 }

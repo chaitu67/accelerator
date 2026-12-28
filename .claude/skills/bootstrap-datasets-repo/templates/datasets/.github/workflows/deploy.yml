@@ -1,0 +1,53 @@
+name: deploy
+
+# On merge to main: deploy the bundle to dev, then to prod behind the "production" environment's
+# required reviewer. Prod runs only when the repo variable PROD_DEPLOY is "true" (set it once a
+# prod workspace and catalogs exist). Each environment can set its own DATABRICKS_HOST variable;
+# the repo-level one is the fallback.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  dev:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: databricks/setup-cli@29d6ef6fff8633171b332ddf59dcf0989cb3c42f # v1.33.0
+      - name: Bundle deploy (dev)
+        env:
+          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+          DATABRICKS_AUTH_TYPE: github-oidc
+          DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+          BUNDLE_VAR_deployer: ${{ vars.DATABRICKS_CLIENT_ID }}
+        run: |
+          databricks bundle validate -t dev
+          databricks bundle deploy -t dev
+
+  prod:
+    needs: dev
+    if: vars.PROD_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: databricks/setup-cli@29d6ef6fff8633171b332ddf59dcf0989cb3c42f # v1.33.0
+      - name: Bundle deploy (prod)
+        env:
+          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+          DATABRICKS_AUTH_TYPE: github-oidc
+          DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+          BUNDLE_VAR_deployer: ${{ vars.DATABRICKS_CLIENT_ID }}
+        run: |
+          databricks bundle validate -t prod
+          databricks bundle deploy -t prod

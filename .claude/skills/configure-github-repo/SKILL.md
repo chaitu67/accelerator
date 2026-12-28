@@ -42,7 +42,8 @@ after merge. It changes GitHub settings only; it writes no files and no cloud re
 ### From the repo
 
 - `.github/workflows/security-scan.yml` in the GitHub repo — if present, its `scan` check
-  becomes required.
+  becomes required. Other checks are added with `--required-check NAME` (repeatable), e.g.
+  `validate` for the standard-datasets repo.
 
 ### From upstream skills
 

@@ -140,15 +140,16 @@ Idempotent:
 Skip if Step 1 chose PAT or M2M. Execute:
 
 ```
-bash ${CLAUDE_SKILL_DIR}/setup-databricks-federation.sh <owner/repo> <databricks-host|-> [environment-name] [account-profile] [--grant-account-admin] [--assign-workspace]
+bash ${CLAUDE_SKILL_DIR}/setup-databricks-federation.sh <owner/repo> <databricks-host|-> [environment-name] [account-profile] [--grant-account-admin] [--assign-workspace] [--purpose NAME]
 ```
 
 Idempotent. Requires the local `ACCOUNT` Databricks CLI profile to be authenticated (an account
 admin operation — the script checks and prints the exact `databricks auth login` command if not,
 as `create-workspace`'s `deploy.sh` does for workspace creation):
 
-1. Creates an account-level service principal named `github-actions-<repo-name>-terraform` if it
-   doesn't already exist (matched by display name).
+1. Creates an account-level service principal named `github-actions-<repo-name>-<purpose>` if it
+   doesn't already exist (matched by display name). `--purpose` defaults to `terraform`; the
+   standard-datasets repo uses `bundle` (`bootstrap-datasets-repo`).
 2. Reports whether it has the `account_admin` role, and grants it only with
    `--grant-account-admin` (after the user's explicit yes in Step 1).
 3. Workspace access: Terraform-managed workspaces get the service principal through their
