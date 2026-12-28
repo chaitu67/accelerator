@@ -13,7 +13,7 @@ metadata:
 ## Goal
 
 Create catalogs (each with its own dedicated S3 bucket, IAM role, storage credential, and external
-location) and their schemas in the sibling `databricks` repo's Terraform project. It does **not**
+location) and their schemas in the infra repo's Terraform project. It does **not**
 create or assign a Unity Catalog metastore, create volumes, or grant access.
 
 ## When to use
@@ -39,14 +39,14 @@ create or assign a Unity Catalog metastore, create volumes, or grant access.
 Ask before touching any file; never guess.
 
 - **Target workspace** — catalogs land in whatever workspace the default provider targets (see
-  Step 1). List the slugs in `databricks/infrastructure/workspaces.auto.tfvars`; use
+  Step 1). List the slugs in `<infra-repo>/infrastructure/workspaces.auto.tfvars`; use
   `AskUserQuestion` if more than one, confirm if exactly one. No default.
 - **Environment** — sets the entry's `environment` field (`dev` | `stg` | `prod`); decides whether
   the name is pattern-enforced. Default `dev`.
 - **Catalog slug/name** — the map key. For `environment = "dev"` (or `stg`) any name works (e.g.
   `analytics`). For `environment = "prod"` it must match the catalog pattern
   `<env>_<domain>[_<subdomain>]` (e.g. `prod_analytics`, `prod_sales_events`) from
-  `databricks/docs/naming-conventions.md`, enforced by a Terraform `validation` block on
+  `<infra-repo>/docs/naming-conventions.md`, enforced by a Terraform `validation` block on
   `var.catalogs` at `terraform plan`. Never silently rename; show the pattern and ask for a
   compliant name.
 - **Comment** (optional) — the catalog's purpose.
@@ -62,12 +62,12 @@ Ask before touching any file; never guess.
 
 ### From the repo
 
-- `databricks/infrastructure/workspaces.auto.tfvars` — workspace slugs to choose from.
-- `databricks/infrastructure/account.auto.tfvars` — `databricks_account_id`, reused (from
+- `<infra-repo>/infrastructure/workspaces.auto.tfvars` — workspace slugs to choose from.
+- `<infra-repo>/infrastructure/account.auto.tfvars` — `databricks_account_id`, reused (from
   `create-workspace`), not re-gathered.
 - `accelerator/.env` — `DATABRICKS_WORKSPACE_HOST`/`DATABRICKS_WORKSPACE_PROFILE`, handed to the
   default provider by `deploy.sh` (via `scripts/lib/auth.sh`).
-- `databricks/infrastructure/catalogs.auto.tfvars` — existing catalog entries.
+- `<infra-repo>/infrastructure/catalogs.auto.tfvars` — existing catalog entries.
 
 ### From upstream skills
 
@@ -133,7 +133,7 @@ change — say so rather than improvising. Details:
 ### Step 2: Gather details and write the tfvars entry
 
 Collect and confirm the remaining inputs. Write the entry into
-`databricks/infrastructure/catalogs.auto.tfvars` (create it if missing; no `.example` — the shape
+`<infra-repo>/infrastructure/catalogs.auto.tfvars` (create it if missing; no `.example` — the shape
 is in `modules/catalog/variables.tf`'s descriptions and the `catalogs` variable). Committed, not
 gitignored: none of it is secret.
 
@@ -202,9 +202,9 @@ to Step 4.
 
 ### Files changed
 
-- `databricks/infrastructure/catalogs.auto.tfvars` — new or extended entry; committed.
+- `<infra-repo>/infrastructure/catalogs.auto.tfvars` — new or extended entry; committed.
 - First run only: `modules/catalog/*.tf`, `catalogs.tf`, `variables.tf`, `outputs.tf`; committed.
-- `databricks/infrastructure/tfplan` — local plan file (option B); deleted after apply.
+- `<infra-repo>/infrastructure/tfplan` — local plan file (option B); deleted after apply.
 
 ### Report to the user
 
@@ -228,7 +228,7 @@ to Step 4.
 - Apply only from a reviewed plan (`deploy.sh apply` hard-refuses without a saved `tfplan`).
 - Confirm the target workspace against the default provider's actual current target before
   proceeding; confirm bucket name, catalog name, and the active AWS identity.
-- Follow `databricks/docs/naming-conventions.md`; for a `prod` catalog, require a compliant name.
+- Follow `<infra-repo>/docs/naming-conventions.md`; for a `prod` catalog, require a compliant name.
 - Give each catalog its own bucket + IAM role + storage credential (matches `modules/workspace`'s
   self-containment). A shared credential/bucket across catalogs is a separate design.
 - Keep one resource type per PR; use generic example names (`sales`, `finance`, `analytics`).
@@ -270,4 +270,4 @@ to Step 4.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (workspace auth, bucket check, saved plan) and `apply` (reviewed plan only).
 - [`docs/known-issues/default-provider-target.md`](../../../docs/known-issues/default-provider-target.md) — read: workspace targeting.
 - [`docs/known-issues/iam-propagation.md`](../../../docs/known-issues/iam-propagation.md) — read: IAM propagation.
-- `databricks/docs/naming-conventions.md` — read: catalog naming pattern (sibling repo).
+- `<infra-repo>/docs/naming-conventions.md` — read: catalog naming pattern (sibling repo).

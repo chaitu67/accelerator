@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 # Idempotent scaffold of the two GitHub Actions workflow files for
-# databricks/infrastructure. Never overwrites an existing workflow file with
+# <infra repo>/infrastructure. Never overwrites an existing workflow file with
 # either name -- same convention as scaffold-infrastructure's init.sh.
 set -euo pipefail
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
-WORKSPACE_ROOT="$(dirname "$ACCELERATOR_ROOT")"
-DATABRICKS_REPO="$WORKSPACE_ROOT/databricks"
-WORKFLOWS_DIR="$DATABRICKS_REPO/.github/workflows"
+# Infra repo location: scripts/lib/infra.sh (INFRA_REPO_DIR / INFRA_REPO_URL in .env).
+# shellcheck source=../../../scripts/lib/infra.sh
+. "$ACCELERATOR_ROOT/scripts/lib/infra.sh"
+WORKFLOWS_DIR="$INFRA_REPO/.github/workflows"
 
-if [ ! -d "$DATABRICKS_REPO/.git" ]; then
-  echo "Error: databricks repo not found at $DATABRICKS_REPO -> run clone-sibling-repos first." >&2
+if [ ! -d "$INFRA_REPO/.git" ]; then
+  echo "Error: infra repo not found at $INFRA_REPO -> run clone-sibling-repos first." >&2
   exit 1
 fi
-if [ ! -d "$DATABRICKS_REPO/infrastructure" ]; then
+if [ ! -d "$INFRA_REPO/infrastructure" ]; then
   echo "Error: infrastructure/ not found -> run scaffold-infrastructure first." >&2
   exit 1
 fi
@@ -180,7 +181,7 @@ if [ "$WROTE_ANY" -eq 1 ]; then
   echo "Workflow files scaffolded in $WORKFLOWS_DIR."
   echo "Before merging anything that would trigger terraform-apply.yml, make sure a"
   echo "'production' GitHub Environment with required reviewers exists (Settings > Environments"
-  echo "in the databricks repo on GitHub) -- otherwise apply runs unattended on every merge."
+  echo "in the infra repo on GitHub) -- otherwise apply runs unattended on every merge."
 else
   echo "Nothing to do -- both workflow files already exist."
 fi

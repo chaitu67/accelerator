@@ -13,7 +13,7 @@ metadata:
 ## Goal
 
 Add exactly one new business unit or shared department to an already-established org's
-`org-structure.yaml` and `databricks-mapping.md` (in the sibling `databricks` repo), ready for
+`org-structure.yaml` and `databricks-mapping.md` (in the infra repo), ready for
 `deploy-business-unit` to create its first workspace. It never discovers a whole org, never decides
 or changes the org's pattern, never asks about lines of business, and never touches Terraform.
 
@@ -55,7 +55,7 @@ or changes the org's pattern, never asks about lines of business, and never touc
 - `docs/organization/<NN>-pattern/<org-slug>/org-structure.yaml` — existing units, `organization.environment_tiers`, `organization.regions`, `dr` block.
 - `docs/organization/<NN>-pattern/<org-slug>/databricks-mapping.md` — the per-unit table to extend.
 - `docs/organization/<NN>-pattern/pattern-definition.md` (one level up from the org's subfolder) — the pattern's shape rules for a unit.
-- `databricks/docs/naming-conventions.md` — slug (`domain`) rules.
+- `<infra-repo>/docs/naming-conventions.md` — slug (`domain`) rules.
 
 ### From upstream skills
 
@@ -139,7 +139,7 @@ no `lines_of_business` key was written; YAML still parses. Fix and re-check unti
 
 ### Files changed
 
-- `docs/organization/<NN>-pattern/<org-slug>/org-structure.yaml` — new `business_units` or `shared_departments` entry (databricks repo, committed later with the deploy PR or on its own).
+- `docs/organization/<NN>-pattern/<org-slug>/org-structure.yaml` — new `business_units` or `shared_departments` entry (infra repo, committed later with the deploy PR or on its own).
 - `docs/organization/<NN>-pattern/<org-slug>/databricks-mapping.md` — new per-unit row.
 
 ### Report to the user
@@ -196,4 +196,4 @@ no `lines_of_business` key was written; YAML still parses. Fix and re-check unti
 ## References
 
 - [`docs/known-issues/two-phase-unit-rollout.md`](../../../docs/known-issues/two-phase-unit-rollout.md) — read: why a new unit's workspace and catalogs land in separate PRs.
-- `databricks/docs/naming-conventions.md` — read: slug and naming rules (sibling repo).
+- `<infra-repo>/docs/naming-conventions.md` — read: slug and naming rules (sibling repo).

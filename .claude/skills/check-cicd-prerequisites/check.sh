@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Read-only audit of everything needed for GitHub Actions CI/CD to run
-# terraform plan/apply against the databricks/infrastructure Terraform
+# terraform plan/apply against the infra repo's infrastructure/ Terraform
 # project. Never installs, configures, or writes anything — only reports
 # pass/fail and points at the skill/command that fixes each gap.
 set -uo pipefail
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
-WORKSPACE_ROOT="$(dirname "$ACCELERATOR_ROOT")"
-DATABRICKS_REPO="$WORKSPACE_ROOT/databricks"
-INFRA_DIR="$DATABRICKS_REPO/infrastructure"
-WORKFLOWS_DIR="$DATABRICKS_REPO/.github/workflows"
+# Infra repo location: scripts/lib/infra.sh (INFRA_REPO_DIR / INFRA_REPO_URL in .env).
+# shellcheck source=../../../scripts/lib/infra.sh
+. "$ACCELERATOR_ROOT/scripts/lib/infra.sh"
+WORKFLOWS_DIR="$INFRA_REPO/.github/workflows"
 # Local auth comes from accelerator/.env (docs/auth-standard.md).
 # shellcheck source=../../../scripts/lib/auth.sh
 . "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
@@ -39,8 +39,8 @@ fi
 echo
 echo "== 2. GitHub remote =="
 REPO_SLUG=""
-if [ -d "$DATABRICKS_REPO/.git" ]; then
-  REMOTE_URL="$(git -C "$DATABRICKS_REPO" remote get-url origin 2>/dev/null || true)"
+if [ -d "$INFRA_REPO/.git" ]; then
+  REMOTE_URL="$(git -C "$INFRA_REPO" remote get-url origin 2>/dev/null || true)"
   if [ -n "$REMOTE_URL" ]; then
     # Normalize both git@github.com:owner/repo.git and https://github.com/owner/repo.git
     REPO_SLUG="$(echo "$REMOTE_URL" | sed -E 's#^git@github\.com:##; s#^https://github\.com/##; s#\.git$##')"
@@ -50,10 +50,10 @@ if [ -d "$DATABRICKS_REPO/.git" ]; then
       bad "origin ($REMOTE_URL) is not a github.com URL -- this group only supports GitHub Actions"
     fi
   else
-    bad "no 'origin' remote found on $DATABRICKS_REPO"
+    bad "no 'origin' remote found on $INFRA_REPO"
   fi
 else
-  bad "databricks repo not found at $DATABRICKS_REPO -> run the clone-sibling-repos skill"
+  bad "infra repo not found at $INFRA_REPO -> run the clone-sibling-repos skill"
 fi
 
 echo

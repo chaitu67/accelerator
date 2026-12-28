@@ -13,7 +13,7 @@ metadata:
 ## Goal
 
 Create a new Databricks workspace on AWS with a Databricks-managed VPC (Databricks creates and
-manages the VPC itself; no pre-existing VPC/subnets required), in the sibling `databricks` repo's
+manages the VPC itself; no pre-existing VPC/subnets required), in the infra repo's
 `infrastructure/` Terraform project, against the S3-backed remote state. Customer-managed VPC is
 out of scope, and so are Unity Catalog objects inside the workspace.
 
@@ -75,11 +75,11 @@ Ask before touching any file; never guess or silently default anything with real
 
 ### From the repo
 
-- `databricks/infrastructure/terraform.tfvars` (gitignored, optional) — existing `aws_region`.
+- `<infra-repo>/infrastructure/terraform.tfvars` (gitignored, optional) — existing `aws_region`.
 - `accelerator/.env` — the account and workspace profiles `deploy.sh` hands to Terraform.
-- `databricks/infrastructure/workspaces.auto.tfvars` (committed) — existing workspace entries.
-- `databricks/infrastructure/account.auto.tfvars` (committed) — `databricks_account_id`, if set.
-- `databricks/infrastructure/backend.tf` — must already point at the S3 backend.
+- `<infra-repo>/infrastructure/workspaces.auto.tfvars` (committed) — existing workspace entries.
+- `<infra-repo>/infrastructure/account.auto.tfvars` (committed) — `databricks_account_id`, if set.
+- `<infra-repo>/infrastructure/backend.tf` — must already point at the S3 backend.
 
 ### From upstream skills
 
@@ -123,13 +123,13 @@ per-workspace-variable pattern that caused two real CI failures (history in
 ### Step 1: Gather details and write the tfvars entry
 
 Collect and confirm every input above. Then add a new entry to the `workspaces` map in
-`databricks/infrastructure/workspaces.auto.tfvars` (create the file if missing; there is no
+`<infra-repo>/infrastructure/workspaces.auto.tfvars` (create the file if missing; there is no
 `.example` — the shape is in `variables.tf` and the file's own comments once created). Fields:
 `display_name`, `deployment_name`, `aws_region`, `root_bucket`, `root_bucket_force_destroy`,
 `cross_account_role_name`, `pricing_tier`, `admin_emails`. The file is committed, not gitignored: names, regions,
 bucket names and tiers already appear in every `terraform plan`/PR comment.
 
-First time only, write `databricks_account_id` into `databricks/infrastructure/account.auto.tfvars`
+First time only, write `databricks_account_id` into `<infra-repo>/infrastructure/account.auto.tfvars`
 (committed). Local auth (profiles) lives in `accelerator/.env`, not in any tfvars file; CI does not
 need it.
 
@@ -141,7 +141,7 @@ Run exactly:
 bash ${CLAUDE_SKILL_DIR}/implement.sh
 ```
 
-Idempotent. Inside `databricks/infrastructure/` it scaffolds `mws_provider.tf` (account-level
+Idempotent. Inside `<infra-repo>/infrastructure/` it scaffolds `mws_provider.tf` (account-level
 provider + its 2 variables), `modules/workspace/{versions,variables,main,outputs}.tf`, root
 `workspaces.tf` (the `for_each` module block), the `workspaces` variable in `variables.tf`, and
 aggregated outputs in `outputs.tf`. It never overwrites an existing file (matching
@@ -176,7 +176,7 @@ bash ${CLAUDE_SKILL_DIR}/deploy.sh plan
 - Warns (does not block) if any `root_bucket` in `workspaces.auto.tfvars` already exists and is
   reachable — S3 names are global, so a collision needs a different name.
 - Runs `terraform init` and `terraform plan -out=tfplan`, saving
-  `databricks/infrastructure/tfplan`. `backend.tf` already points at the S3 backend (from
+  `<infra-repo>/infrastructure/tfplan`. `backend.tf` already points at the S3 backend (from
   `setup-remote-backend`), so this uses the same shared state as the pipeline.
 
 Either way, show the plan to the user, with any destroys called out. If plan fails, fix the input
@@ -214,11 +214,11 @@ genuinely new kind of input (e.g. customer-managed VPC) is a module change (vari
 
 ### Files changed
 
-- `databricks/infrastructure/workspaces.auto.tfvars` — new map entry; committed.
-- `databricks/infrastructure/account.auto.tfvars` — `databricks_account_id`, first time; committed.
+- `<infra-repo>/infrastructure/workspaces.auto.tfvars` — new map entry; committed.
+- `<infra-repo>/infrastructure/account.auto.tfvars` — `databricks_account_id`, first time; committed.
 - First run only: `mws_provider.tf`, `modules/workspace/*.tf`, `workspaces.tf`, `variables.tf`,
   `outputs.tf`; committed.
-- `databricks/infrastructure/tfplan` — local plan file (option B); deleted after apply.
+- `<infra-repo>/infrastructure/tfplan` — local plan file (option B); deleted after apply.
 
 ### Report to the user
 
@@ -229,7 +229,7 @@ genuinely new kind of input (e.g. customer-managed VPC) is a module change (vari
 ## Verification
 
 - `terraform output workspace_urls` and `terraform output workspace_statuses` in
-  `databricks/infrastructure/` show the new slug, with status `RUNNING`.
+  `<infra-repo>/infrastructure/` show the new slug, with status `RUNNING`.
 - The workspace appears in the Account Console under the confirmed account.
 
 ## Rules
@@ -241,7 +241,7 @@ genuinely new kind of input (e.g. customer-managed VPC) is a module change (vari
 - Apply only from a reviewed plan (`deploy.sh apply` hard-refuses without a saved `tfplan`; `terraform-apply.yml` runs only after
   `terraform-plan.yml`'s PR comment is reviewed and merged).
 - Confirm the Databricks account ID, workspace naming, and active AWS identity with the user.
-- Follow `databricks/docs/naming-conventions.md` for names.
+- Follow `<infra-repo>/docs/naming-conventions.md` for names.
 - Keep one resource type per PR; use generic example names (`sales`, `finance`, `analytics`).
 - Add a workspace as a committed `workspaces.auto.tfvars` entry only.
 - When refactoring an existing, already-applied single-workspace `workspace.tf` into this module,
@@ -298,4 +298,4 @@ genuinely new kind of input (e.g. customer-managed VPC) is a module change (vari
   the live repo.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (auth check, bucket check, saved plan) and `apply` (reviewed plan only).
 - [`docs/known-issues/iam-propagation.md`](../../../docs/known-issues/iam-propagation.md) — read: the shared IAM propagation gotcha.
-- `databricks/docs/naming-conventions.md` — read: naming rules (sibling repo).
+- `<infra-repo>/docs/naming-conventions.md` — read: naming rules (sibling repo).

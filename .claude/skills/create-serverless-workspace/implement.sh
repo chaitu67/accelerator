@@ -9,8 +9,9 @@ set -uo pipefail
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
-WORKSPACE_ROOT="$(dirname "$ACCELERATOR_ROOT")"
-INFRA_DIR="$WORKSPACE_ROOT/databricks/infrastructure"
+# Infra repo location: scripts/lib/infra.sh (INFRA_REPO_DIR / INFRA_REPO_URL in .env).
+# shellcheck source=../../../scripts/lib/infra.sh
+. "$ACCELERATOR_ROOT/scripts/lib/infra.sh"
 MODULE_DIR="$INFRA_DIR/modules/serverless_workspace"
 TEMPLATES="$SKILL_DIR/templates"
 

@@ -21,6 +21,15 @@ ENV_FILE="${ACCELERATOR_ENV_FILE:-$ROOT/.env}"
 # shellcheck source=../../../scripts/lib/env.sh
 . "$ROOT/scripts/lib/env.sh"
 
+# Settings that are not a provider's but live in .env too: where the infra repo is
+# (scripts/lib/infra.sh reads them). Same "KEY kind" format as an adapter's keys.
+config_keys() {
+  cat <<'KEYS'
+INFRA_REPO_URL config
+INFRA_REPO_DIR config
+KEYS
+}
+
 upper() { printf '%s' "$1" | tr '[:lower:]-' '[:upper:]_'; }
 
 all_providers() {
@@ -137,7 +146,15 @@ cmd_login() {
 
 cmd_status() {
   local p key kind list
-  if [ "$#" -gt 0 ]; then list="$*"; else list="$(all_providers)"; fi
+  if [ "$#" -gt 0 ]; then
+    list="$*"
+  else
+    list="$(all_providers)"
+    echo "== infra repo (scripts/lib/infra.sh) =="
+    while read -r key kind; do
+      printf '  %-36s %s\n' "$key" "${!key:-(unset)}"
+    done < <(config_keys)
+  fi
   for p in $list; do
     load_provider "$p" || continue
     echo "== $p =="
@@ -159,6 +176,9 @@ cmd_set() {
     echo "usage: auth.sh set KEY VALUE" >&2
     return 2
   fi
+  while read -r k kind; do
+    [ "$k" = "$key" ] && found="$kind"
+  done < <(config_keys)
   for p in $(all_providers); do
     load_provider "$p" || continue
     while read -r k kind; do
@@ -201,6 +221,12 @@ cmd_providers() {
 
 cmd_example_check() {
   local p key kind rc=0 example="$ROOT/.env.example"
+  while read -r key kind; do
+    if ! grep -qE "^[[:space:]]*#?[[:space:]]*${key}=" "$example"; then
+      echo "missing from .env.example: $key (infra repo)"
+      rc=1
+    fi
+  done < <(config_keys)
   for p in $(all_providers); do
     load_provider "$p" || { rc=1; continue; }
     while read -r key kind; do

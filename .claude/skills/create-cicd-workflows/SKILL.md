@@ -1,6 +1,6 @@
 ---
 name: create-cicd-workflows
-description: Scaffolds the GitHub Actions pipeline for the databricks repo's Terraform: a plan workflow on pull requests that posts the plan for review, and an apply workflow on merge to main behind a required-reviewer approval gate. Use when the CI/CD audit reports workflow files missing, or the user asks to create the pipeline files. Not for submitting a change through the pipeline (use open-terraform-pr).
+description: Scaffolds the GitHub Actions pipeline for the infra repo's Terraform: a plan workflow on pull requests that posts the plan for review, and an apply workflow on merge to main behind a required-reviewer approval gate. Use when the CI/CD audit reports workflow files missing, or the user asks to create the pipeline files. Not for submitting a change through the pipeline (use open-terraform-pr).
 metadata:
   layer: foundation
   kind: bootstrap
@@ -13,7 +13,7 @@ metadata:
 ## Goal
 
 Write `.github/workflows/terraform-plan.yml` and `.github/workflows/terraform-apply.yml` into the
-`databricks` repo — the pipeline itself, running against the remote state and assumable AWS role
+infra repo — the pipeline itself, running against the remote state and assumable AWS role
 the earlier skills set up. It never overwrites an existing workflow file and does not configure
 the GitHub Environment (a GitHub UI repo-settings change).
 
@@ -36,7 +36,7 @@ the GitHub Environment (a GitHub UI repo-settings change).
 ### From the user
 
 - **GitHub Environment for apply** — what gates `terraform apply`. Default: `production` with
-  required reviewers configured (Settings → Environments in the databricks repo on GitHub — a
+  required reviewers configured (Settings → Environments in the infra repo on GitHub — a
   repo-settings change in the GitHub UI, not something `gh`/Terraform manages here). Ask whether
   they already have it (or want the skill to assume it). If not, tell them to create it before
   merging anything that would trigger `terraform-apply.yml`: without required reviewers the
@@ -44,7 +44,7 @@ the GitHub Environment (a GitHub UI repo-settings change).
 
 ### From the repo
 
-- `.github/workflows/` in the `databricks` repo — existing workflow files are reused as-is.
+- `.github/workflows/` in the infra repo — existing workflow files are reused as-is.
 
 ### From upstream skills
 
@@ -85,7 +85,7 @@ bash ${CLAUDE_SKILL_DIR}/scaffold.sh
 ```
 
 Idempotent — writes `.github/workflows/terraform-plan.yml` and
-`.github/workflows/terraform-apply.yml` into the `databricks` repo only if they don't already
+`.github/workflows/terraform-apply.yml` into the infra repo only if they don't already
 exist; an existing file with either name is left untouched and reused as-is (same convention as
 `scaffold-infrastructure`).
 
@@ -129,8 +129,8 @@ and confirm `environment: production` (or the agreed name) on the apply job and
 
 ### Files changed
 
-- `databricks/.github/workflows/terraform-plan.yml` — new, committed via `open-terraform-pr`.
-- `databricks/.github/workflows/terraform-apply.yml` — new, committed via `open-terraform-pr`.
+- `<infra-repo>/.github/workflows/terraform-plan.yml` — new, committed via `open-terraform-pr`.
+- `<infra-repo>/.github/workflows/terraform-apply.yml` — new, committed via `open-terraform-pr`.
 
 ### Report to the user
 

@@ -1,7 +1,9 @@
 # accelerator
 
 Skills and agents that automate a Databricks/Terraform platform. Infrastructure lives in the
-sibling `databricks` repo; see `README.md`.
+**infra repo**: a sibling checkout set by `INFRA_REPO_URL` / `INFRA_REPO_DIR` in `.env` (default:
+the first entry of `clone-sibling-repos/repos.txt`). Scripts find it only through
+`scripts/lib/infra.sh`; docs write its paths as `<infra-repo>/...`. See `README.md`.
 
 ## Skill standard (binding)
 
@@ -20,5 +22,6 @@ Every skill created or edited in this repo follows [`docs/skill-standard.md`](do
 ## Working rules
 
 - Terraform reaches real infrastructure only through a PR and CI; never apply locally.
-- Names follow `databricks/docs/naming-conventions.md`.
-- Examples stay generic; both repos are public.
+- Names follow `<infra-repo>/docs/naming-conventions.md`.
+- Examples stay generic; both repos are public. Nothing may assume a particular infra repo name
+  or account: `lint_skills.py` fails a script that hardcodes the infra repo location.

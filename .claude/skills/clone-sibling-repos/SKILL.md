@@ -45,6 +45,11 @@ or resets anything that already exists there.
 - `${CLAUDE_SKILL_DIR}/repos.txt` — the source of truth for which repos to clone by default: one git
   URL per line, blank lines and `#` comments ignored. The user maintains this list over time
   (adding/removing lines); always read it fresh rather than assuming a prior conversation's contents.
+  Its first entry is the default infra repo.
+- `INFRA_REPO_URL` / `INFRA_REPO_DIR` in `accelerator/.env` (non-secret; set with
+  `manage-auth/auth.sh set`) — when `INFRA_REPO_URL` is set it is the infra repo and replaces the
+  first entry of `repos.txt`; `INFRA_REPO_DIR` overrides where it is checked out. Read them only
+  through `scripts/lib/infra.sh`, never by opening `.env`.
 - The accelerator repo root, from `git rev-parse --show-toplevel`.
 
 ### From upstream skills
@@ -73,7 +78,15 @@ Run Steps 3–5 for each repo to process.
 
 ### Step 1: Choose the repos to process
 
-- No repo named: read `${CLAUDE_SKILL_DIR}/repos.txt` and process every entry.
+- No repo named: read `${CLAUDE_SKILL_DIR}/repos.txt` and process every entry. Then ask the infra
+  library which infra repo is configured:
+
+  ```bash
+  bash -c '. scripts/lib/infra.sh; printf "url=%s\ndir=%s\n" "${INFRA_REPO_URL:-}" "$INFRA_REPO"'
+  ```
+
+  If `url` is non-empty, it replaces the first entry of `repos.txt` for this run (do not edit the
+  file), and the infra repo's target directory is `dir` instead of the one derived in Step 4.
 - A repo named: process that one. If it's a new addition the user wants kept around, append it to
   `${CLAUDE_SKILL_DIR}/repos.txt` as a full URL, deduped, so future runs pick it up automatically.
 
@@ -139,6 +152,8 @@ summarize all results at the end rather than reporting after each one.
 ### Always
 
 - Read `${CLAUDE_SKILL_DIR}/repos.txt` fresh on every run.
+- Let `INFRA_REPO_URL` / `INFRA_REPO_DIR` from `.env` (via `scripts/lib/infra.sh`) win over the
+  first entry of `repos.txt`.
 - Clone into the parent of the accelerator repo root, never inside the accelerator repo.
 - Ask for the org/host of a bare repo name.
 
@@ -147,6 +162,7 @@ summarize all results at the end rather than reporting after each one.
 - Never clone into an existing non-empty directory that isn't a matching git checkout.
 - Never run destructive commands (rm, reset --hard, force-push) against the parent directory or its existing contents.
 - Never ask for a repo link when no repo was named — use the list.
+- Never open or print `accelerator/.env`.
 
 ## Known issues
 
@@ -155,3 +171,4 @@ summarize all results at the end rather than reporting after each one.
 ## References
 
 - `${CLAUDE_SKILL_DIR}/repos.txt` — read (and append to when asked): the default list of sibling repo URLs.
+- `scripts/lib/infra.sh` — run: resolves the configured infra repo URL and checkout folder.

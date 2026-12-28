@@ -2,7 +2,9 @@
 
 Skills, agents, and workflow that automate building out a Databricks/Terraform platform via
 Claude Code. This repo holds the automation itself; the infrastructure it manages lives in a
-sibling `databricks` repo, cloned alongside this one via `clone-sibling-repos`.
+sibling **infra repo**, cloned alongside this one via `clone-sibling-repos`. Which repo that is
+is set in your `.env` (`INFRA_REPO_URL` / `INFRA_REPO_DIR`), defaulting to the first entry of
+`.claude/skills/clone-sibling-repos/repos.txt`.
 
 ## How skills are organized
 
@@ -97,7 +99,7 @@ before anything is applied — nothing here pushes straight to prod on its own.
 
 1. **Clone the sibling repo.** Say *"clone the sibling repos"*. Runs
    [clone-sibling-repos](.claude/skills/clone-sibling-repos/SKILL.md) — clones the repos listed
-   in its `repos.txt` (by default, the `databricks` repo that holds your actual Terraform project)
+   in its `repos.txt` (by default, the infra repo that holds your actual Terraform project)
    so they sit next to this `accelerator/` directory, not nested inside it.
 
 2. **Set up your local environment.** Say *"set up my local environment"*. Runs
@@ -109,7 +111,7 @@ before anything is applied — nothing here pushes straight to prod on its own.
    infrastructure as code for Databricks"*. Runs
    [check-prerequisites](.claude/skills/check-prerequisites/SKILL.md) and
    [scaffold-infrastructure](.claude/skills/scaffold-infrastructure/SKILL.md) — checks prerequisites, then
-   creates an `infrastructure/` Terraform project inside the sibling `databricks` repo.
+   creates an `infrastructure/` Terraform project inside the infra repo.
 
 4. **Wire up CI/CD.** Say *"set up CI/CD for Databricks Terraform"*. Runs the
    [CI/CD skills](docs/architecture/phases/github-cicd.md) in order: checks prerequisites,

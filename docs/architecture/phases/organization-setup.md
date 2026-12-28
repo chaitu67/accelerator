@@ -52,7 +52,7 @@ deploy-organization         -> one PR per plan line     (the actual tfvars/scaff
 ```
 
 `discover-org-structure`'s output and every pattern's own docs are **committed files** under
-`databricks/docs/organization/` — not secret, not generated-then-discarded:
+`<infra-repo>/docs/organization/` — not secret, not generated-then-discarded:
 `docs/organization/patterns.md` (the registry) and, per pattern,
 `docs/organization/<NN>-pattern/pattern-definition.md` (pattern-level, shared by every org using
 it) plus one subfolder per org modeled against it,
@@ -138,7 +138,7 @@ never all three tiers at once.
 - Keep every skill in this group generic: examples in a `SKILL.md` should use abstract or
   already-established placeholder domains (`sales`, `marketing`, `finance`, `analytics`, `risk` —
   the same examples `docs/naming-conventions.md` already uses), never a real company's name or
-  actual org chart, since this project's `databricks` repo is public.
+  actual org chart, since this project's infra repo is public.
 
 ## Constraints (apply to the whole phase)
 

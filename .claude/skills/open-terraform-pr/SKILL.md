@@ -1,6 +1,6 @@
 ---
 name: open-terraform-pr
-description: Commits pending changes in the databricks repo to a branch, pushes it, and opens a pull request against main so the CI plan runs and the change is reviewed instead of pushed straight to main. Use when local Terraform or other databricks repo changes are ready to submit, or the user asks to commit, push, or open a PR for them. Not for scaffolding the pipeline itself (use create-cicd-workflows).
+description: Commits pending changes in the infra repo to a branch, pushes it, and opens a pull request against main so the CI plan runs and the change is reviewed instead of pushed straight to main. Use when local Terraform or other infra repo changes are ready to submit, or the user asks to commit, push, or open a PR for them. Not for scaffolding the pipeline itself (use create-cicd-workflows).
 metadata:
   layer: foundation
   kind: cross-cutting
@@ -12,7 +12,7 @@ metadata:
 
 ## Goal
 
-Move a change in the `databricks` repo through the pipeline: branch → commit → push → PR, so
+Move a change in the infra repo through the pipeline: branch → commit → push → PR, so
 `terraform-plan.yml` runs on the PR and gives reviewers the plan output. Pushing straight to `main`
 bypasses the PR gate for anyone with admin rights, which defeats the review gates (PR + approval,
 and the `production` environment approval before apply). The skill ends at "PR opened"; it never
@@ -51,7 +51,7 @@ than guessing generically:
 
 ### From the repo
 
-- `databricks` repo working tree and current branch — uncommitted changes and unpushed commits.
+- infra repo working tree and current branch — uncommitted changes and unpushed commits.
 - `.gitignore` in `infrastructure/` — keeps `terraform.tfstate`, `terraform.tfstate.backup`, and
   `terraform.tfvars` out of the commit.
 
@@ -114,7 +114,7 @@ change locally and re-run Step 3 on the same branch.
 
 ### Files changed
 
-- A commit on `<branch-name>` in the `databricks` repo, pushed to `origin`; a PR against
+- A commit on `<branch-name>` in the infra repo, pushed to `origin`; a PR against
   `<base-branch>`.
 
 ### Report to the user

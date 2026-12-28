@@ -42,7 +42,7 @@ itself; every one of those actions belongs to the skill Step 1 identifies.
 
 ### From the repo
 
-- `docs/organization/<NN>-pattern/<org-slug>/` in the `databricks` repo — which of
+- `docs/organization/<NN>-pattern/<org-slug>/` in the infra repo — which of
   `org-structure.yaml`, `databricks-mapping.md`, `deployment-plan.md` exist, and whether the plan
   has unchecked lines.
 - Scaffolded `pattern<NN>_units_<unit_key>.tf` files and real Terraform/PR state — whether a
@@ -54,7 +54,7 @@ itself; every one of those actions belongs to the skill Step 1 identifies.
 
 ## Prerequisites
 
-- [ ] The sibling `databricks` repo is present next to `accelerator` (established by
+- [ ] The infra repo is present next to `accelerator` (established by
   `clone-sibling-repos`).
 
 ## Workflow

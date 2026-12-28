@@ -1,6 +1,6 @@
 ---
 name: check-cicd-prerequisites
-description: Audits, read-only, everything GitHub Actions CI/CD needs to run Terraform plan and apply for the databricks repo, and names the fix for each gap. Use when the user asks what is needed to set up CI/CD for Databricks Terraform, or before creating or trusting the pipeline. Not for checking the local Terraform toolchain and logins (use check-prerequisites).
+description: Audits, read-only, everything GitHub Actions CI/CD needs to run Terraform plan and apply for the infra repo, and names the fix for each gap. Use when the user asks what is needed to set up CI/CD for Databricks Terraform, or before creating or trusting the pipeline. Not for checking the local Terraform toolchain and logins (use check-prerequisites).
 metadata:
   layer: foundation
   kind: bootstrap
@@ -12,7 +12,7 @@ metadata:
 
 ## Goal
 
-Run one read-only pass over everything GitHub Actions CI/CD needs for the `databricks/infrastructure`
+Run one read-only pass over everything GitHub Actions CI/CD needs for the `<infra-repo>/infrastructure`
 Terraform project and name the exact fix for each gap. It mirrors `check-prerequisites` for the
 CI/CD layer and never installs, configures, writes, or authenticates anything itself.
 
@@ -39,10 +39,10 @@ CI/CD layer and never installs, configures, writes, or authenticates anything it
 
 ### From the repo
 
-- `databricks/infrastructure/backend.tf` — whether an active `backend "s3"` block exists.
-- The `databricks` repo's `origin` remote — the GitHub `owner/repo` to audit.
+- `<infra-repo>/infrastructure/backend.tf` — whether an active `backend "s3"` block exists.
+- The infra repo's `origin` remote — the GitHub `owner/repo` to audit.
 - `.github/workflows/terraform-plan.yml`, `.github/workflows/terraform-apply.yml` in the
-  `databricks` repo — whether they exist.
+  infra repo — whether they exist.
 
 ### From upstream skills
 
@@ -76,7 +76,7 @@ missing. It checks, in order:
 
 1. **Base Terraform prerequisites** — delegates to `check-prerequisites`'s `check.sh` first;
    CI/CD can't be ready if the base Terraform setup isn't.
-2. **GitHub remote** — the `databricks` repo has a GitHub `origin` remote (not another host);
+2. **GitHub remote** — the infra repo has a GitHub `origin` remote (not another host);
    reports the `owner/repo` the CI/CD skills will target.
 3. **`gh` CLI** — installed and authenticated (`gh auth status`).
 4. **Remote Terraform backend** — `backend.tf` has an active (uncommented) `backend "s3"` block,
@@ -89,7 +89,7 @@ missing. It checks, in order:
    `DATABRICKS_CLIENT_ID`/`DATABRICKS_CLIENT_SECRET`) set (see Known issues for which is a
    variable and which a secret).
 7. **Workflow files** — `.github/workflows/terraform-plan.yml` and
-   `.github/workflows/terraform-apply.yml` present in the `databricks` repo.
+   `.github/workflows/terraform-apply.yml` present in the infra repo.
 
 ### Step 2: Route each gap to its fix
 

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Idempotent scaffold for the databricks repo's infrastructure/ Terraform project.
+# Idempotent scaffold for the infra repo's infrastructure/ Terraform project.
 # If infrastructure/ already exists, it is left untouched and reused as-is.
 set -euo pipefail
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
-WORKSPACE_ROOT="$(dirname "$ACCELERATOR_ROOT")"
-DATABRICKS_REPO="$WORKSPACE_ROOT/databricks"
-INFRA_DIR="$DATABRICKS_REPO/infrastructure"
+# Infra repo location: scripts/lib/infra.sh (INFRA_REPO_DIR / INFRA_REPO_URL in .env).
+# shellcheck source=../../../scripts/lib/infra.sh
+. "$ACCELERATOR_ROOT/scripts/lib/infra.sh"
 
-if [ ! -d "$DATABRICKS_REPO" ]; then
-  echo "Error: databricks repo not found at $DATABRICKS_REPO" >&2
+if [ ! -d "$INFRA_REPO" ]; then
+  echo "Error: infra repo not found at $INFRA_REPO" >&2
   echo "Run the clone-sibling-repos skill first to check it out as a sibling of accelerator." >&2
   exit 1
 fi

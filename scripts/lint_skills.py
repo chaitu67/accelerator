@@ -254,6 +254,26 @@ def _code_lines(text):
         yield n, line
 
 
+# Infra repo location (scripts/lib/infra.sh): never a hardcoded folder name.
+INFRA_LOCATION_RE = re.compile(r"\$\{?WORKSPACE_ROOT\}?/databricks\b|[\"'/]databricks/infrastructure\b")
+
+
+def check_infra_location(path):
+    """Skill scripts resolve the infra repo through scripts/lib/infra.sh."""
+    try:
+        rel = path.relative_to(SKILLS_DIR)
+    except ValueError:
+        return []
+    if len(rel.parts) != 2:
+        return []
+    errs = []
+    for script in sorted(list(path.parent.glob("*.sh")) + list(path.parent.glob("providers/*.sh"))):
+        for n, line in _code_lines(script.read_text(encoding="utf-8")):
+            if INFRA_LOCATION_RE.search(line):
+                errs.append(f"infra: {script.relative_to(path.parent)}:{n} hardcodes the infra repo location; source scripts/lib/infra.sh")
+    return errs
+
+
 def check_auth_scripts(path):
     """Every shell script of the skill (top level and providers/) follows the auth standard."""
     try:
@@ -293,6 +313,7 @@ def lint(path):
     errs += check_structure(body)
     errs += check_links(path, body)
     errs += check_auth_scripts(path)
+    errs += check_infra_location(path)
     return errs, warns
 
 

@@ -1,10 +1,10 @@
 # github-cicd skills
 
 The skills in this phase set up GitHub Actions CI/CD for the Terraform project
-inside the sibling `databricks` repo (cloned via
+inside the infra repo (cloned via
 [clone-sibling-repos](../../../.claude/skills/clone-sibling-repos/SKILL.md), scaffolded by
 [terraform-setup](terraform-setup.md)). Like the terraform-setup skills, these
-write into the `databricks` repo, not `accelerator` itself.
+write into the infra repo, not `accelerator` itself.
 
 ## Why this runs before any real infrastructure is deployed
 
@@ -47,7 +47,7 @@ skills before there's an actual workflow file:
   requests touching `infrastructure/`: fmt check, validate, plan, posted as a PR comment) and
   `terraform-apply.yml` (runs on merge to `main`, gated on a required-reviewer GitHub
   Environment before `terraform apply`).
-- `open-terraform-pr` — commits uncommitted `infrastructure/` (or other `databricks` repo)
+- `open-terraform-pr` — commits uncommitted `infrastructure/` (or other infra repo)
   changes to a branch, pushes it, and opens a PR against `main`, so `terraform-plan.yml` runs and
   the change goes through review instead of a direct push to `main`. The ongoing, repeatable way
   changes actually flow through the pipeline the rest of this group builds once.
@@ -70,9 +70,9 @@ group built, rather than a direct local `terraform apply` or a direct push to `m
 
 ## Constraints (apply to the whole phase)
 
-- Targets **GitHub Actions** specifically (the `databricks` repo's origin remote is a GitHub
+- Targets **GitHub Actions** specifically (the infra repo's origin remote is a GitHub
   URL) — not GitLab CI, CircleCI, or another CI provider.
-- Everything here operates on the `databricks/infrastructure` Terraform project only. CI for
+- Everything here operates on the `<infra-repo>/infrastructure` Terraform project only. CI for
   application code (notebooks, jobs, Python packages) elsewhere in `databricks` is out of
   scope for this group.
 - No skill in this group ever types, echoes, or stores a secret value (AWS keys, Databricks

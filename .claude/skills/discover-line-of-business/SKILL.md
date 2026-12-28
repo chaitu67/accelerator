@@ -14,7 +14,7 @@ metadata:
 
 Record one new catalog — a genuine line of business or a flat unit's one domain-only catalog — for
 exactly one (business unit × environment tier) whose workspace is already `RUNNING`, in the org's
-`org-structure.yaml` and `databricks-mapping.md` (sibling `databricks` repo), ready for
+`org-structure.yaml` and `databricks-mapping.md` (infra repo), ready for
 `deploy-line-of-business`. It never creates the business unit, never decides pattern or catalog shape
 from scratch (inherited from the org's `databricks-mapping.md`/`pattern-definition.md`), and never
 touches Terraform.
@@ -54,9 +54,9 @@ touches Terraform.
 - `docs/organization/<NN>-pattern/<org-slug>/org-structure.yaml` — the unit, its own `environments`, existing `lines_of_business`.
 - `docs/organization/<NN>-pattern/<org-slug>/databricks-mapping.md` — the unit's row to extend.
 - `docs/organization/<NN>-pattern/pattern-definition.md` — catalog-shape rules (e.g. `01-pattern`: catalog `domain` = the unit's own key, `subdomain` = the LOB's key; `bronze`/`silver`/`gold` schemas by default).
-- `databricks/infrastructure/pattern<NN>_units.auto.tfvars` — read only: whether the tier's entry still has `host = null`
+- `<infra-repo>/infrastructure/pattern<NN>_units.auto.tfvars` — read only: whether the tier's entry still has `host = null`
   (expected before the unit's first catalog; tells `deploy-line-of-business` to set it).
-- `databricks/docs/naming-conventions.md` — catalog and slug naming.
+- `<infra-repo>/docs/naming-conventions.md` — catalog and slug naming.
 
 ### From upstream skills
 
@@ -176,4 +176,4 @@ until all pass.
 ## References
 
 - [`docs/known-issues/two-phase-unit-rollout.md`](../../../docs/known-issues/two-phase-unit-rollout.md) — read: why catalogs follow the workspace in a second PR.
-- `databricks/docs/naming-conventions.md` — read: catalog and group naming (sibling repo).
+- `<infra-repo>/docs/naming-conventions.md` — read: catalog and group naming (sibling repo).

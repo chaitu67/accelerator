@@ -12,7 +12,7 @@ metadata:
 
 ## Goal
 
-Open a Terraform PR (sibling `databricks` repo) that adds one catalog to one (business unit ×
+Open a Terraform PR (infra repo) that adds one catalog to one (business unit ×
 environment tier)'s *already-existing* `pattern<NN>_units.auto.tfvars` entry (`unit_key` =
 `<bu_key>_<env>`, e.g. `flightops_dev`) — the catalogs follow-up half of the two-phase rollout,
 scoped to one catalog. It never creates or re-scaffolds a unit, never touches the unit's
@@ -42,11 +42,11 @@ scoped to one catalog. It never creates or re-scaffolds a unit, never touches th
 
 ### From the repo
 
-- `databricks/infrastructure/pattern<NN>_units.auto.tfvars` — the unit's existing entry, its `workspace.host` and `catalogs` map.
-- `databricks/infrastructure/pattern<NN>_units_<unit_key>.tf` — existence check only.
+- `<infra-repo>/infrastructure/pattern<NN>_units.auto.tfvars` — the unit's existing entry, its `workspace.host` and `catalogs` map.
+- `<infra-repo>/infrastructure/pattern<NN>_units_<unit_key>.tf` — existence check only.
 - `docs/organization/<NN>-pattern/<org-slug>/databricks-mapping.md` — the catalog row (bucket, schemas, members).
 - `docs/organization/<NN>-pattern/pattern-definition.md` — this org's exact file and variable names.
-- `databricks/docs/naming-conventions.md` — catalog key rules.
+- `<infra-repo>/docs/naming-conventions.md` — catalog key rules.
 
 ### From upstream skills
 
@@ -121,7 +121,7 @@ and re-check. Show the plan to the user; apply happens only through CI after the
 
 ### Files changed
 
-- `databricks/infrastructure/pattern<NN>_units.auto.tfvars` — catalog added to the unit's `catalogs` map; `workspace.host` set if it was `null`. Committed in the PR.
+- `<infra-repo>/infrastructure/pattern<NN>_units.auto.tfvars` — catalog added to the unit's `catalogs` map; `workspace.host` set if it was `null`. Committed in the PR.
 - `docs/organization/<NN>-pattern/<org-slug>/databricks-mapping.md` — PR URL recorded.
 
 ### Report to the user
@@ -142,7 +142,7 @@ and re-check. Show the plan to the user; apply happens only through CI after the
 
 - Reach real infra only through a PR and CI; show the plan; apply only after explicit approval.
 - Confirm account IDs, regions, workspace targets, and the active AWS/Databricks identity — never guess.
-- Follow `databricks/docs/naming-conventions.md` for names.
+- Follow `<infra-repo>/docs/naming-conventions.md` for names.
 - Keep one resource type per PR: this PR is one catalog.
 - Add a new catalog as a committed `*.auto.tfvars` edit, never a CI workflow or repo-variable change.
 - Run once per tier's own `unit_key` for a LOB needed across several tiers.

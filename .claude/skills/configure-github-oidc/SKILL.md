@@ -1,6 +1,6 @@
 ---
 name: configure-github-oidc
-description: Sets up keyless GitHub Actions authentication to AWS and Databricks for the databricks repo, trusted only by that repo, and records the non-secret CI settings as repo variables. Use when the CI/CD audit reports the OIDC provider, role, or repo variables/secrets missing, or the user asks to set up AWS or Databricks auth for CI/CD. Not for shared Terraform state (use setup-remote-backend).
+description: Sets up keyless GitHub Actions authentication to AWS and Databricks for the infra repo, trusted only by that repo, and records the non-secret CI settings as repo variables. Use when the CI/CD audit reports the OIDC provider, role, or repo variables/secrets missing, or the user asks to set up AWS or Databricks auth for CI/CD. Not for shared Terraform state (use setup-remote-backend).
 metadata:
   layer: foundation
   kind: bootstrap
@@ -56,9 +56,9 @@ whose one secret the user sets themselves.
 - **Databricks CI credential type** — default **federated** unless the user has a specific reason
   (e.g. no account-admin access available to whoever is running this skill):
   - **Federated / Workload Identity (recommended)**: no secret at all. Requires an account admin
-    (Step 3 checks/uses the local `ACCOUNT` profile) and `databricks/infrastructure`'s
+    (Step 3 checks/uses the local `ACCOUNT` profile) and `<infra-repo>/infrastructure`'s
     `providers.tf`/`variables.tf` to support `auth_type = "github-oidc"` + `client_id` (see
-    `databricks_auth_type`/`databricks_client_id` in `variables.tf`; if a fresh `databricks` repo
+    `databricks_auth_type`/`databricks_client_id` in `variables.tf`; if a fresh infra repo
     doesn't have these yet, add them the same way before Step 3).
   - **Personal access token (PAT)**: simplest, but tied to the human who created it. Generate one
     in the workspace (Settings → Developer → Access tokens). Fine for a workshop/test setup.
@@ -67,9 +67,9 @@ whose one secret the user sets themselves.
 
 ### From the repo
 
-- `databricks/infrastructure/backend.tf` — state bucket, region, and lock table (if any) for the
+- `<infra-repo>/infrastructure/backend.tf` — state bucket, region, and lock table (if any) for the
   role's inline policy.
-- `databricks/infrastructure/variables.tf` — `databricks_auth_type`/`databricks_client_id` support.
+- `<infra-repo>/infrastructure/variables.tf` — `databricks_auth_type`/`databricks_client_id` support.
 
 ### From upstream skills
 

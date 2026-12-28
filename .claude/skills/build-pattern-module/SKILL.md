@@ -49,7 +49,7 @@ module(s), any scaffolding, validated and registered in `patterns.md`. It builds
 
 ### From the repo
 
-- `docs/organization/patterns.md` (in the `databricks` repo) — the registry, including its
+- `docs/organization/patterns.md` (in the infra repo) — the registry, including its
   folder-vs-identifier naming note, and the highest existing pattern number.
 - Every existing `docs/organization/<NN>-pattern/pattern-definition.md` and its Terraform module,
   e.g. `modules/organization/01-pattern/main.tf` and `modules/organization/01-pattern/providers.tf`.
@@ -70,7 +70,7 @@ module(s), any scaffolding, validated and registered in `patterns.md`. It builds
 - [ ] Every existing pattern's `pattern-definition.md` and module are read, so the new one reuses
   the same primitive modules and conventions (naming, committed tfvars, PR-only apply) instead of
   inventing parallel idioms.
-- [ ] Terraform is initialized for the `databricks` repo's `infrastructure/` (established by
+- [ ] Terraform is initialized for the infra repo's `infrastructure/` (established by
   `scaffold-infrastructure` and `setup-local-env`).
 
 ## Workflow
@@ -117,7 +117,7 @@ design preference:
 
 - Next `NN` = one past the highest number in `patterns.md`'s table (e.g. `02` if only
   `01-pattern` exists).
-- Write `databricks/docs/organization/<NN>-pattern/pattern-definition.md`, following
+- Write `<infra-repo>/docs/organization/<NN>-pattern/pattern-definition.md`, following
   `01-pattern/pattern-definition.md`'s structure (Shape / Where it's implemented / Known
   limitations / Status / First instance) — every section, not an abbreviated version.
 
@@ -185,7 +185,7 @@ Add a row to `docs/organization/patterns.md`'s table: pattern name (`<NN>-patter
 
 ### Files changed
 
-- `databricks/docs/organization/<NN>-pattern/pattern-definition.md` — new, committed.
+- `<infra-repo>/docs/organization/<NN>-pattern/pattern-definition.md` — new, committed.
 - `infrastructure/modules/organization/<NN>-pattern/` (`versions.tf`, `variables.tf`, `main.tf`,
   `outputs.tf`, plus `providers.tf` for a self-contained provider) — new, committed.
 - `infrastructure/scripts/add-pattern<NN>-unit.sh` — new, only for dedicated-workspace patterns.
@@ -205,7 +205,7 @@ Add a row to `docs/organization/patterns.md`'s table: pattern name (`<NN>-patter
 ## Verification
 
 - `terraform validate` passes after cleanup.
-- `git status` in the `databricks` repo shows no throwaway per-unit file, provider block, or
+- `git status` in the infra repo shows no throwaway per-unit file, provider block, or
   `*.auto.tfvars` left behind.
 - The new row is present in `patterns.md` and its links resolve.
 
@@ -245,8 +245,8 @@ Add a row to `docs/organization/patterns.md`'s table: pattern name (`<NN>-patter
   the one-workspace-per-provider limitation.
 - [two-phase-unit-rollout.md](../../../docs/known-issues/two-phase-unit-rollout.md) — read:
   workspace-then-catalogs rollout for dedicated-workspace units.
-- `databricks/docs/organization/patterns.md` — read: the registry and naming note.
-- `databricks/docs/organization/01-pattern/pattern-definition.md` — read: structure to follow.
+- `<infra-repo>/docs/organization/patterns.md` — read: the registry and naming note.
+- `<infra-repo>/docs/organization/01-pattern/pattern-definition.md` — read: structure to follow.
 - `infrastructure/modules/organization/01-pattern/` (`main.tf`, `providers.tf`) — read: the
   working module example.
 - `infrastructure/scripts/add-pattern01-unit.sh` — read: the scaffold script to mirror.

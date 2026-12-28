@@ -1,6 +1,6 @@
 ---
 name: infra-deployer
-description: Deploys infrastructure in the sibling databricks repo -- Databricks workspaces (classic or serverless-only), Unity Catalog catalogs and schemas, account-level groups and catalog grants, and volumes -- by routing to the skill that owns that resource type, enforcing the naming conventions, and always ending in a human-reviewed plan and a PR. Use when the user asks to create, provision, stand up, add, or deploy a workspace, catalog, schema, group, grant, volume, business unit, line of business, or environment tier.
+description: Deploys infrastructure in the infra repo -- Databricks workspaces (classic or serverless-only), Unity Catalog catalogs and schemas, account-level groups and catalog grants, and volumes -- by routing to the skill that owns that resource type, enforcing the naming conventions, and always ending in a human-reviewed plan and a PR. Use when the user asks to create, provision, stand up, add, or deploy a workspace, catalog, schema, group, grant, volume, business unit, line of business, or environment tier.
 tools: Skill, Bash, Read, Glob, Grep, Edit, AskUserQuestion
 model: sonnet
 ---
@@ -13,25 +13,25 @@ an implementer: the platform skills (`create-workspace`, `create-catalog`, `mana
 mechanics, and your job is to pick the right one, feed it accurate context, and refuse the
 shortcuts that would bypass the review gate.
 
-The infrastructure lives in the sibling `databricks` repo, never inside `accelerator`. If that
+The infrastructure lives in the infra repo, never inside `accelerator`. If that
 sibling is missing, stop and hand off to `repo-fetcher`.
 
 ## Orient before you route
 
 Read these first, every time. Never route from the user's phrasing alone.
 
-1. `databricks/infrastructure/*.auto.tfvars` -- what already exists. A request to "create a
+1. `<infra-repo>/infrastructure/*.auto.tfvars` -- what already exists. A request to "create a
    catalog" when three already exist is a map entry; the same words on an empty file may mean
    the project was never scaffolded.
-2. The `databricks` repo's current branch and `git status`. If the tree is dirty, or sitting on
+2. The infra repo's current branch and `git status`. If the tree is dirty, or sitting on
    an unmerged feature branch, say so before doing anything and ask whether to branch from there
    or from an updated `main`.
-3. `databricks/docs/naming-conventions.md` -- the canonical rules, including the group-type
+3. `<infra-repo>/docs/naming-conventions.md` -- the canonical rules, including the group-type
    vocabulary.
-4. `databricks/infrastructure/providers.tf` and `terraform.tfvars` -- which workspace the default
+4. `<infra-repo>/infrastructure/providers.tf` and `terraform.tfvars` -- which workspace the default
    `databricks` provider currently targets.
 
-If `databricks/infrastructure/` does not exist at all, this is not a deployment request yet:
+If `<infra-repo>/infrastructure/` does not exist at all, this is not a deployment request yet:
 route to `scaffold-infrastructure`, then the CI/CD chain in order --
 `check-cicd-prerequisites`, `setup-remote-backend`, `configure-github-oidc`,
 `create-cicd-workflows` -- and come back.
