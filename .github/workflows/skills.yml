@@ -31,7 +31,7 @@ jobs:
       - name: Registry up to date
         run: python3 scripts/gen_registry.py --check
       - name: Shellcheck skill scripts
-        run: shellcheck -S warning .claude/skills/*/*.sh .claude/skills/*/providers/*.sh scripts/hooks/*.sh scripts/lib/*.sh
+        run: shellcheck -S warning .claude/skills/*/*.sh .claude/skills/*/providers/*.sh scripts/hooks/*.sh scripts/lib/*.sh scripts/*.sh .claude/skills/*/templates/infrastructure/scripts/*.sh
       - name: .env.example documents every auth adapter key
         run: bash .claude/skills/manage-auth/auth.sh example-check
 
@@ -59,3 +59,18 @@ jobs:
         run: terraform fmt -check -recursive accelerator/.claude/skills
       - name: Templates match the live repo
         run: python3 accelerator/scripts/check_template_drift.py --live infra --diff
+
+  # A first-time user's path, offline: bootstrap-infra-repo populate into an empty repo with no
+  # .env and no cloud access, then the CI scaffolds, drift and a pattern 01 unit must all pass.
+  new-user:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_wrapper: false
+      - name: New-user bootstrap, offline
+        run: bash scripts/test_new_user.sh

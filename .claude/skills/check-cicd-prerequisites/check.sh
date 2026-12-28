@@ -166,9 +166,10 @@ done
 echo
 echo "== 8. GitHub guard rails (apply approval gate, branch protection) =="
 if command -v gh >/dev/null 2>&1 && [ -n "$REPO_SLUG" ] && [ "${GH_OK:-0}" -eq 1 ]; then
-  REVIEWERS="$(gh api "repos/$REPO_SLUG/environments/production" \
-    --jq '[.protection_rules[]? | select(.type=="required_reviewers") | .reviewers[].reviewer.login] | join(",")' 2>/dev/null || true)"
-  if [ -n "$REVIEWERS" ]; then
+  # Judge by exit status: on a 404, gh api prints the error body to stdout.
+  if REVIEWERS="$(gh api "repos/$REPO_SLUG/environments/production" \
+    --jq '[.protection_rules[]? | select(.type=="required_reviewers") | .reviewers[].reviewer.login] | join(",")' 2>/dev/null)" &&
+    [ -n "$REVIEWERS" ]; then
     ok "environment 'production' requires a reviewer: $REVIEWERS"
   else
     bad "environment 'production' missing or has no required reviewer -> run configure-github-repo"

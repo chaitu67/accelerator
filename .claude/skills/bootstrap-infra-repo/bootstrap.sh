@@ -3,7 +3,8 @@
 #
 #   bootstrap.sh create OWNER/NAME [--public]
 #       Create the GitHub repo (private unless --public; reused if it exists), record it in
-#       accelerator/.env as INFRA_REPO_URL, and clone it next to the accelerator.
+#       accelerator/.env as INFRA_REPO_URL, and clone it next to the accelerator (or into
+#       INFRA_REPO_DIR when that is set).
 #   bootstrap.sh populate
 #       Offline and idempotent. Write the Terraform project and the framework files into the
 #       resolved infra repo: scaffold-infrastructure, every resource skill's implement.sh, the
@@ -48,10 +49,9 @@ copy_tree_absent() {
 }
 
 cmd_create() {
-  local slug="${1:-}" visibility="--private" name parent url
+  local slug="${1:-}" visibility="--private" url
   [ "${2:-}" = "--public" ] && visibility="--public"
   [[ "$slug" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]] || die "usage: bootstrap.sh create OWNER/NAME [--public]"
-  name="${slug#*/}"
   # shellcheck source=../../../scripts/lib/auth.sh
   . "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
   auth_init
@@ -67,15 +67,14 @@ cmd_create() {
   url="https://github.com/$slug.git"
   "$MANAGE_AUTH" set INFRA_REPO_URL "$url"
   export INFRA_REPO_URL="$url"
-  unset INFRA_REPO_DIR
+  # An explicit INFRA_REPO_DIR (shell or .env) still decides where the checkout goes.
   infra_resolve
-  parent="$(dirname "$INFRA_REPO")"
   if [ -d "$INFRA_REPO/.git" ]; then
     echo "Checkout already present at $INFRA_REPO."
   elif [ -e "$INFRA_REPO" ]; then
     die "$INFRA_REPO exists and is not a git checkout; move it or set INFRA_REPO_DIR"
   else
-    git clone "$url" "$parent/$name"
+    git clone "$url" "$INFRA_REPO"
   fi
   echo
   echo "Infra repo: $slug at $INFRA_REPO. Next: bootstrap.sh populate"
