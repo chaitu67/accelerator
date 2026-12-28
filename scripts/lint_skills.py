@@ -255,11 +255,13 @@ def _code_lines(text):
 
 
 # Infra repo location (scripts/lib/infra.sh): never a hardcoded folder name.
-INFRA_LOCATION_RE = re.compile(r"\$\{?WORKSPACE_ROOT\}?/databricks\b|[\"'/]databricks/infrastructure\b")
+INFRA_LOCATION_RE = re.compile(
+    r"\$\{?WORKSPACE_ROOT\}?/databricks\b|[\"'/]databricks/infrastructure\b|[\"'/]databricks-standard-datasets\b"
+)
 
 
 def check_infra_location(path):
-    """Skill scripts resolve the infra repo through scripts/lib/infra.sh."""
+    """Skill scripts resolve the infra and datasets repos through scripts/lib/repos.sh (or infra.sh)."""
     try:
         rel = path.relative_to(SKILLS_DIR)
     except ValueError:
@@ -270,7 +272,7 @@ def check_infra_location(path):
     for script in sorted(list(path.parent.glob("*.sh")) + list(path.parent.glob("providers/*.sh"))):
         for n, line in _code_lines(script.read_text(encoding="utf-8")):
             if INFRA_LOCATION_RE.search(line):
-                errs.append(f"infra: {script.relative_to(path.parent)}:{n} hardcodes the infra repo location; source scripts/lib/infra.sh")
+                errs.append(f"infra: {script.relative_to(path.parent)}:{n} hardcodes a repo location; source scripts/lib/repos.sh (or infra.sh)")
     return errs
 
 
