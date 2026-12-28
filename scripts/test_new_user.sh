@@ -96,6 +96,20 @@ if bash "$SKILLS/draft-data-contract/draft.sh" profile "$SKILLS/draft-data-contr
 else
   fail "draft-data-contract"; cat "$WORK/draft.log"
 fi
+
+echo "== deploy-data-contract: the domain's job passes the repo's job guards"
+if bash "$SKILLS/deploy-data-contract/deploy.sh" job sales >"$WORK/job.log" 2>&1 &&
+  grep -q "created  resources/sales.job.yml" "$WORK/job.log" &&
+  bash "$SKILLS/deploy-data-contract/deploy.sh" job sales >>"$WORK/job.log" 2>&1 &&
+  grep -q "kept     resources/sales.job.yml" "$WORK/job.log" &&
+  (cd "$DATASETS" && python3 -m pytest -q -p no:cacheprovider tests/test_resources.py >>"$WORK/job.log" 2>&1) &&
+  (cd "$DATASETS" && bash scripts/smoke.sh dev >>"$WORK/job.log" 2>&1) &&
+  grep -q "no smoke fixtures" "$WORK/job.log"; then
+  pass "job generated once, kept on re-run; job guards $(grep -oE '[0-9]+ passed' "$WORK/job.log" | tail -1); smoke with no fixtures is a no-op"
+else
+  fail "deploy-data-contract job"; cat "$WORK/job.log"
+fi
+rm -f "$DATASETS/resources/sales.job.yml"
 rm -rf "$DATASETS/contracts/sales"
 find "$DATASETS" -name __pycache__ -type d -prune -exec rm -rf {} +
 

@@ -1,7 +1,7 @@
 name: validate
 
-# Every pull request: unit tests, contract lint, and (once CI has a Databricks identity)
-# `bundle validate` against the dev target. The job name "validate" is the required check
+# Every pull request: unit tests (local Spark included), contract lint, and (once CI has a
+# Databricks identity) `bundle validate` against the dev target. The job name "validate" is the required check
 # on main.
 on:
   pull_request:
@@ -21,12 +21,14 @@ jobs:
           python-version: "3.12"
 
       - name: Install
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,spark]"
 
       - name: Compile
         run: python -m compileall -q src scripts
 
       - name: Unit tests
+        env:
+          REQUIRE_SPARK: "1" # the loader's local Spark tests must run here, not skip
         run: python -m pytest -q
 
       - name: Contracts follow the dataset standard

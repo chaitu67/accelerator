@@ -65,7 +65,9 @@ def conform(spec: DatasetSpec, raw: DataFrame) -> tuple[DataFrame, list[str]]:
     cols = []
     for c in spec.columns:
         if c.source_name in raw.columns:
-            cols.append(F.col(f"`{c.source_name}`").cast(c.physical_type).alias(c.name))
+            # try_cast: a bad value becomes NULL and check() names the column, where a plain cast
+            # under ANSI mode (Spark 4, serverless) aborts the read with a stack trace.
+            cols.append(F.expr(f"try_cast(`{c.source_name}` AS {c.physical_type})").alias(c.name))
             cols.append(F.col(f"`{c.source_name}`").isNotNull().alias(f"__raw_{c.name}"))
         else:
             cols.append(F.lit(None).cast(c.physical_type).alias(c.name))
