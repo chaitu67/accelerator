@@ -53,9 +53,9 @@ jobs:
         with:
           repository: ${{ steps.live.outputs.repo }}
           persist-credentials: false
-          path: databricks
+          path: infra
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
       - name: Templates are terraform-fmt clean
         run: terraform fmt -check -recursive accelerator/.claude/skills
       - name: Templates match the live repo
-        run: python3 accelerator/scripts/check_template_drift.py --live databricks --diff
+        run: python3 accelerator/scripts/check_template_drift.py --live infra --diff

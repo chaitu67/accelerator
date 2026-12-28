@@ -55,6 +55,11 @@ module(s), any scaffolding, validated and registered in `patterns.md`. It builds
   e.g. `modules/organization/01-pattern/main.tf` and `modules/organization/01-pattern/providers.tf`.
 - Primitive modules `modules/workspace`, `modules/catalog`, `modules/group`, `modules/volume`.
 - `infrastructure/scripts/add-pattern01-unit.sh` — the scaffold-script example to mirror.
+- `${CLAUDE_SKILL_DIR}/templates/` — pattern 01 as shipped by the accelerator, so a new infra
+  repo starts with it: `infrastructure/` (module and scaffold script, whole files), `append/`
+  (the root `pattern01_units` variable), `repo/` (its `pattern-definition.md`), and `seed/`
+  (`patterns.md` and an empty `pattern01_units.auto.tfvars`, written once and then owned by the
+  infra repo). `scripts/check_template_drift.py` checks every folder but `seed/`.
 
 ### From upstream skills
 
@@ -250,3 +255,5 @@ Add a row to `docs/organization/patterns.md`'s table: pattern name (`<NN>-patter
 - `infrastructure/modules/organization/01-pattern/` (`main.tf`, `providers.tf`) — read: the
   working module example.
 - `infrastructure/scripts/add-pattern01-unit.sh` — read: the scaffold script to mirror.
+- `${CLAUDE_SKILL_DIR}/templates/` — read: the shipped pattern 01 (copied into a new infra repo;
+  `seed/` once, the rest kept in sync by `scripts/check_template_drift.py`).

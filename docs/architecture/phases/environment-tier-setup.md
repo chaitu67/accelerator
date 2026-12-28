@@ -4,7 +4,7 @@ Skills in this group promote a business unit or shared department to **one new e
 — giving a unit that's only deployed at `dev` a `stg` (or `prod`) workspace too, one tier at a
 time. Under `01-pattern` (and any pattern with dedicated per-unit workspaces), each (business unit
 × environment tier) is its own separate Terraform unit — its own `unit_key` (`<bu_key>_<env>`),
-own workspace, own scaffolded file (confirmed against `meridian-financial/databricks-mapping.md`'s
+own workspace, own scaffolded file (confirmed against `docs/examples/organization/01-pattern/meridian-financial/databricks-mapping.md`'s
 `retail-dev`/`retail-stg`/`retail-prod`: three distinct workspaces for one BU). `deploy-business-unit` deploys a
 brand-new unit's *first* tier only — this group is what deploys every tier after that.
 

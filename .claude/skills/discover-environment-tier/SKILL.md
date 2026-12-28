@@ -157,7 +157,7 @@ until all pass.
 
 - **One workspace per (BU × environment tier).** Under `01-pattern` (and any pattern with dedicated
   per-unit workspaces) each tier is its own Terraform unit — own `unit_key` (`<bu_key>_<env>`), own
-  workspace, own scaffolded file (as in `meridian-financial/databricks-mapping.md`'s
+  workspace, own scaffolded file (as in `docs/examples/organization/01-pattern/meridian-financial/databricks-mapping.md`'s
   `retail-dev`/`retail-stg`/`retail-prod`). `deploy-business-unit` deploys only a unit's first tier;
   this skill and `deploy-environment-tier` handle every tier after that.
 - A catalog at a lower tier does not exist at the new tier; it is created there separately once the

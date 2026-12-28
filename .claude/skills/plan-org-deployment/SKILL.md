@@ -195,4 +195,4 @@ re-check until all hold.
 
 - [two-phase-unit-rollout.md](../../../docs/known-issues/two-phase-unit-rollout.md) — read: the
   workspace-then-catalogs rule `deploy-organization` applies to plan lines.
-- `<infra-repo>/docs/naming-conventions.md` — read: naming rules for plan line names.
+- `docs/naming-conventions.md` — read: naming rules for plan line names.

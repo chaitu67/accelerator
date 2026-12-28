@@ -23,7 +23,7 @@ org's rollout.
 `deploy-business-unit` also only ever deploys the unit's **first (lowest) environment tier**.
 Under `01-pattern` (and any pattern with dedicated per-unit workspaces), each (business unit ×
 environment tier) is its own separate Terraform unit — its own `unit_key` (`<bu_key>_<env>`), own
-workspace, own scaffolded file (confirmed against `meridian-financial/databricks-mapping.md`'s
+workspace, own scaffolded file (confirmed against `docs/examples/organization/01-pattern/meridian-financial/databricks-mapping.md`'s
 `retail-dev`/`retail-stg`/`retail-prod`, three distinct workspaces for one BU). A unit that needs
 more than one tier gets its later tiers from `environment-tier-setup`, one at a time, `dev` before
 `stg` before `prod` — never a second run of `deploy-business-unit` for the same unit.

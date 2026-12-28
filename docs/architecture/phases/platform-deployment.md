@@ -63,7 +63,7 @@ catalogs/groups, via real Terraform `validation` blocks on `var.catalogs`/`var.g
 `<infra-repo>/infrastructure/variables.tf` (not just conversational discipline) — `dev`/`stg`
 entries are never restricted. The canonical definition, including the group-type vocabulary
 (`acl` implemented, `sp`/`abac` reserved for capabilities not yet built) lives in
-`<infra-repo>/docs/naming-conventions.md` — read it before running `create-catalog`'s Step 2 or `manage-catalog-access`'s Step 1 for
+`docs/naming-conventions.md` — read it before running `create-catalog`'s Step 2 or `manage-catalog-access`'s Step 1 for
 a `prod` entry.
 
 ## Before running anything in this phase

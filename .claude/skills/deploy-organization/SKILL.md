@@ -144,7 +144,7 @@ Every other argument in `pattern<NN>_units_<unit_key>.tf` only ever comes from t
 
 ### Step 3: Validate the change
 
-Confirm names match `<infra-repo>/docs/naming-conventions.md` (the pattern's `prod` `validation`
+Confirm names match `docs/naming-conventions.md` (the pattern's `prod` `validation`
 blocks enforce the same at `terraform plan`), the target workspace and region match the mapping,
 and a workspace-only entry has `host = null` and `catalogs = {}`. Fix and re-check before
 submitting. The real `terraform plan` runs in CI on the PR; show it to the user before any merge.
@@ -205,7 +205,7 @@ branch before review; never leave the plan out of sync with what was submitted.
   explicit approval before anything applies.
 - Confirm account IDs, regions, workspace targets, and the active AWS/Databricks identity; never
   guess them.
-- Follow `<infra-repo>/docs/naming-conventions.md`; link it, don't restate it.
+- Follow `docs/naming-conventions.md`; link it, don't restate it.
 - Keep one resource type per PR — here, one unit of change as defined above.
 - Make a new instance of an existing resource type a committed `*.auto.tfvars` edit, never a CI
   workflow or repo-variable change.
@@ -238,6 +238,6 @@ branch before review; never leave the plan out of sync with what was submitted.
 
 - [two-phase-unit-rollout.md](../../../docs/known-issues/two-phase-unit-rollout.md) — read:
   workspace-then-catalogs rule for brand-new units.
-- `<infra-repo>/docs/naming-conventions.md` — read: naming rules.
+- `docs/naming-conventions.md` — read: naming rules.
 - `add-pattern<NN>-unit.sh` (in the infra repo's `infrastructure/scripts/`) — execute: the
   org's pattern scaffold script for a brand-new unit.

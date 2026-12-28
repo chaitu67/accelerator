@@ -46,7 +46,7 @@ scoped to one catalog. It never creates or re-scaffolds a unit, never touches th
 - `<infra-repo>/infrastructure/pattern<NN>_units_<unit_key>.tf` — existence check only.
 - `docs/organization/<NN>-pattern/<org-slug>/databricks-mapping.md` — the catalog row (bucket, schemas, members).
 - `docs/organization/<NN>-pattern/pattern-definition.md` — this org's exact file and variable names.
-- `<infra-repo>/docs/naming-conventions.md` — catalog key rules.
+- `docs/naming-conventions.md` — catalog key rules.
 
 ### From upstream skills
 
@@ -142,7 +142,7 @@ and re-check. Show the plan to the user; apply happens only through CI after the
 
 - Reach real infra only through a PR and CI; show the plan; apply only after explicit approval.
 - Confirm account IDs, regions, workspace targets, and the active AWS/Databricks identity — never guess.
-- Follow `<infra-repo>/docs/naming-conventions.md` for names.
+- Follow `docs/naming-conventions.md` for names.
 - Keep one resource type per PR: this PR is one catalog.
 - Add a new catalog as a committed `*.auto.tfvars` edit, never a CI workflow or repo-variable change.
 - Run once per tier's own `unit_key` for a LOB needed across several tiers.

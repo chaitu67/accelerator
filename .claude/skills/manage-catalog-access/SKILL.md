@@ -48,7 +48,7 @@ grants later (or the reverse, if the group exists).
 - **Group slug** — for `environment = "dev"` (or `stg`) any name works (e.g. `data-engineers`).
   For `environment = "prod"` it must match the group pattern
   `acl_<env>_<domain>[_<subdomain>]_<role>` (e.g. `acl_prod_analytics_reader`,
-  `acl_prod_sales_events_writer`) from `<infra-repo>/docs/naming-conventions.md`, enforced by a
+  `acl_prod_sales_events_writer`) from `docs/naming-conventions.md`, enforced by a
   Terraform `validation` block on `var.groups` at `terraform plan`. The leading `acl_` is a
   reserved vocabulary slot (alongside `sp`/`abac`, reserved for not-yet-built capabilities)
   marking an object-level-grant group, not "any Databricks group". Never silently rename; show the
@@ -214,7 +214,7 @@ grants.
 - Apply only from a reviewed plan (`deploy.sh apply` hard-refuses without a saved `tfplan`).
 - Ask explicitly which privileges a group needs.
 - Confirm the workspace target, as `create-catalog` does.
-- Follow `<infra-repo>/docs/naming-conventions.md`; for a `prod` group, require a compliant name.
+- Follow `docs/naming-conventions.md`; for a `prod` group, require a compliant name.
 - Keep one resource type per PR; use generic example names (`sales`, `finance`, `analytics`).
 - Add groups and grants as committed `*.auto.tfvars` entries only.
 
@@ -254,4 +254,4 @@ grants.
   the live repo.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (account + workspace auth, saved plan) and `apply` (reviewed plan only).
 - [`docs/known-issues/default-provider-target.md`](../../../docs/known-issues/default-provider-target.md) — read: workspace targeting.
-- `<infra-repo>/docs/naming-conventions.md` — read: group naming pattern and type vocabulary (sibling repo).
+- `docs/naming-conventions.md` — read: group naming pattern and type vocabulary (sibling repo).
