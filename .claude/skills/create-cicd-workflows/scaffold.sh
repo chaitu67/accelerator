@@ -180,8 +180,9 @@ echo
 if [ "$WROTE_ANY" -eq 1 ]; then
   echo "Workflow files scaffolded in $WORKFLOWS_DIR."
   echo "Before merging anything that would trigger terraform-apply.yml, make sure a"
-  echo "'production' GitHub Environment with required reviewers exists (Settings > Environments"
-  echo "in the infra repo on GitHub) -- otherwise apply runs unattended on every merge."
+  echo "'production' GitHub Environment with required reviewers exists (run configure-github-repo,"
+  echo "or Settings > Environments in the infra repo on GitHub) -- otherwise apply runs unattended"
+  echo "on every merge."
 else
   echo "Nothing to do -- both workflow files already exist."
 fi

@@ -46,14 +46,16 @@ fi
 echo "== $SLUG"
 gh api "repos/$SLUG" --jq '"  visibility: \(.visibility), default branch: \(.default_branch), delete branch on merge: \(.delete_branch_on_merge)"'
 
+# On a 404, gh api prints the error body to stdout, so judge by exit status, not output.
 report() {
+  local out
   echo "== current settings"
-  gh api "repos/$SLUG/environments/$ENV_NAME" \
+  if out="$(gh api "repos/$SLUG/environments/$ENV_NAME" \
     --jq '"  environment \(.name): reviewers=\([.protection_rules[]? | select(.type=="required_reviewers") | .reviewers[].reviewer.login] | join(",")), branch policy=\(.deployment_branch_policy // "any")"' \
-    2>/dev/null || echo "  environment $ENV_NAME: missing"
-  gh api "repos/$SLUG/branches/main/protection" \
+    2>/dev/null)"; then echo "$out"; else echo "  environment $ENV_NAME: missing"; fi
+  if out="$(gh api "repos/$SLUG/branches/main/protection" \
     --jq '"  main protection: approvals=\(.required_pull_request_reviews.required_approving_review_count // 0), checks=\(.required_status_checks.contexts // [] | join(",")), force pushes=\(.allow_force_pushes.enabled)"' \
-    2>/dev/null || echo "  main protection: missing"
+    2>/dev/null)"; then echo "$out"; else echo "  main protection: missing"; fi
 }
 
 if [ "$CHECK_ONLY" -eq 1 ]; then
