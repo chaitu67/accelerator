@@ -24,3 +24,9 @@ variable "admin_emails" {
   type        = list(string)
   default     = []
 }
+
+variable "admin_service_principals" {
+  description = "Application IDs (client IDs -- not secrets) of account service principals to assign ADMIN on this workspace, e.g. the CI service principal that manages workspace-level resources. Like admin_emails, account-admin status alone does not grant workspace access. Per-environment split: dev workspaces list the dev CI principal, prod workspaces the prod one."
+  type        = list(string)
+  default     = []
+}

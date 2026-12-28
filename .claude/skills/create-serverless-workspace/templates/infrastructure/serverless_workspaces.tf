@@ -12,9 +12,10 @@ module "serverless_workspace" {
     databricks.mws = databricks.mws
   }
 
-  databricks_account_id = var.databricks_account_id
-  workspace_name        = each.value.workspace_name
-  aws_region            = coalesce(each.value.aws_region, var.aws_region)
-  pricing_tier          = each.value.pricing_tier
-  admin_emails          = each.value.admin_emails
+  databricks_account_id    = var.databricks_account_id
+  workspace_name           = each.value.workspace_name
+  aws_region               = coalesce(each.value.aws_region, var.aws_region)
+  pricing_tier             = each.value.pricing_tier
+  admin_emails             = each.value.admin_emails
+  admin_service_principals = each.value.admin_service_principals
 }
