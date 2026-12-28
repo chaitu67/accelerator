@@ -66,9 +66,8 @@ provider "aws" {
 provider "databricks" {
   # profile-based OAuth (local use, default) vs. github-oidc workload identity
   # federation (GitHub Actions CI, set via TF_VAR_databricks_auth_type -- see
-  # configure-github-oidc). profile is left null under
-  # github-oidc so it doesn't try to load a local ~/.databrickscfg profile
-  # that doesn't exist on a CI runner.
+  # configure-github-oidc). profile is left null under github-oidc so it
+  # doesn't try to load a local CLI profile that doesn't exist on a CI runner.
   auth_type = var.databricks_auth_type
   profile   = var.databricks_auth_type == null ? var.databricks_profile : null
   client_id = var.databricks_client_id
@@ -85,19 +84,19 @@ variable "aws_region" {
 }
 
 variable "aws_profile" {
-  description = "AWS CLI profile to authenticate with. Leave null to use the default credential chain."
+  description = "AWS CLI profile (local runs only). Set by the accelerator's deploy scripts from AWS_PROFILE in accelerator/.env via -var (empty for access-key auth = default credential chain); do not set it in a tfvars file. Null in CI (OIDC)."
   type        = string
   default     = null
 }
 
 variable "databricks_profile" {
-  description = "~/.databrickscfg profile for the default (non-account) Databricks provider. Populated by `databricks auth login` (OAuth) via the manage-auth skill -- the 'DEFAULT' profile is used unless a workspace host/token override below is set."
+  description = "Databricks CLI profile for the default (workspace) provider, local runs only. Set by the accelerator's deploy scripts from DATABRICKS_WORKSPACE_PROFILE in accelerator/.env via -var; do not set it in a tfvars file. Ignored under github-oidc."
   type        = string
   default     = "DEFAULT"
 }
 
 variable "databricks_host" {
-  description = "Databricks workspace URL, e.g. https://<workspace>.cloud.databricks.com. Only needed to override the profile above with explicit host+token (PAT) auth; leave null to use databricks_profile."
+  description = "Databricks workspace URL, e.g. https://<workspace>.cloud.databricks.com. Locally set from DATABRICKS_WORKSPACE_HOST in accelerator/.env via -var; in CI from the DATABRICKS_HOST repo variable."
   type        = string
   default     = null
 }
@@ -133,15 +132,13 @@ cat > "$INFRA_DIR/outputs.tf" <<'EOF'
 EOF
 
 cat > "$INFRA_DIR/terraform.tfvars.example" <<'EOF'
-aws_region         = "us-east-1"
-aws_profile        = "default"
-# Default auth: `databricks auth login` (via the manage-auth skill)
-# saves an OAuth profile named DEFAULT to ~/.databrickscfg -- nothing else to set here.
-databricks_profile = "DEFAULT"
-# Only needed to override the profile above with PAT auth instead:
-# databricks_host = "https://<workspace>.cloud.databricks.com"
-# databricks_token is sensitive - set via TF_VAR_databricks_token env var
-# or a gitignored terraform.tfvars, never commit it.
+# Optional. Copy to terraform.tfvars (gitignored) only to override a non-auth default.
+aws_region = "us-east-1"
+
+# Auth is NOT configured here. Local runs take every profile, host and credential from the
+# accelerator repo's gitignored .env (its manage-auth skill), and the deploy scripts pass them as
+# -var flags, which override any value in this file. CI uses OIDC. So do not set aws_profile,
+# databricks_profile, databricks_account_profile, databricks_host or databricks_token here.
 EOF
 
 cat > "$INFRA_DIR/.gitignore" <<'EOF'

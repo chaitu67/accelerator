@@ -27,7 +27,7 @@ Agreed 2026-12-28. Standard: [`docs/auth-standard.md`](../auth-standard.md).
 3. **Enforce** (done) — `lint_skills.py` fails a skill script that reads `~/.aws/credentials` or
    `~/.databrickscfg` or hardcodes a profile; `audit-repo-security` checks `.env` is ignored and
    untracked.
-4. **databricks repo** — drop `aws_profile`, `databricks_profile`, `databricks_account_profile`
+4. **databricks repo** (done; also scaffold-infrastructure) — drop `aws_profile`, `databricks_profile`, `databricks_account_profile`
    from `terraform.tfvars.example`.
 5. **Local, not a PR** — fill `.env` with the user, run `auth.sh check`, remove the dead
    `DEFAULT` and `WORKSHOP` profiles from `~/.databrickscfg`. AWS stays on `key` until IAM
