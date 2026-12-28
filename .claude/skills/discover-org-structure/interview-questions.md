@@ -17,7 +17,7 @@ scope so the org's actual shape is settled before any infrastructure-flavored qu
    working from a real company's public org chart as a *reference/example* for shape rather than
    modeling that company directly, say so in the `name` field explicitly (e.g.
    `"acme-financial (shape inspired by a public reference, not modeling a real company)"`) rather
-   than silently adopting the real name — this project's `databricks` repo is public. Ask which it
+   than silently adopting the real name — this project's infra repo is public. Ask which it
    is if unclear.
 2. **The list of business units (BUs)** — just names/slugs at this point, not their environment
    tiers yet (that's item 9). A short slug per BU (lowercase, will become a naming-convention

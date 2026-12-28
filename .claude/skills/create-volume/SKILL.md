@@ -43,7 +43,7 @@ Ask before touching any file.
 - **Schema** — must already exist in that catalog's `schemas` list. No default.
 - **Volume name** — unique only within `catalog.schema`, but must match the volume pattern
   `<purpose>[_<subtype>]` (lowercase, starts with a letter, underscore-separated, e.g. `raw_files`,
-  `model_artifacts`) from `databricks/docs/naming-conventions.md`. Enforced by a Terraform
+  `model_artifacts`) from `<infra-repo>/docs/naming-conventions.md`. Enforced by a Terraform
   `validation` block on `var.volumes` unconditionally (no dev/stg/prod carve-out; volumes have no
   `environment` field), so a bad name fails at `terraform plan`. Never silently rename; show the
   pattern and ask. Default: the map-entry slug doubles as the name unless the user wants them to
@@ -68,8 +68,8 @@ Ask before touching any file.
 
 ### From the repo
 
-- `databricks/infrastructure/catalogs.auto.tfvars` — catalogs and their `schemas`.
-- `databricks/infrastructure/volumes.auto.tfvars` — existing volume entries.
+- `<infra-repo>/infrastructure/catalogs.auto.tfvars` — catalogs and their `schemas`.
+- `<infra-repo>/infrastructure/volumes.auto.tfvars` — existing volume entries.
 - `accelerator/.env` — the workspace profile and host `deploy.sh` hands to the default provider.
 
 ### From upstream skills
@@ -107,7 +107,7 @@ default `databricks` provider, ordinary workspace-level auth.
 ### Step 1: Gather details and write the tfvars entry
 
 Collect and confirm the inputs. Write the entry into
-`databricks/infrastructure/volumes.auto.tfvars` (create it if missing; no `.example` — the shape is
+`<infra-repo>/infrastructure/volumes.auto.tfvars` (create it if missing; no `.example` — the shape is
 in `modules/volume/variables.tf`'s descriptions and the `volumes` variable in root
 `variables.tf`). Committed, not gitignored: none of it is secret.
 
@@ -172,9 +172,9 @@ Step 2 reports "Nothing to do", then Steps 3–5. No `.github/workflows/*.yml` e
 
 ### Files changed
 
-- `databricks/infrastructure/volumes.auto.tfvars` — new entry; committed.
+- `<infra-repo>/infrastructure/volumes.auto.tfvars` — new entry; committed.
 - First run only: `modules/volume/*.tf`, `volumes.tf`, `variables.tf`, `outputs.tf`; committed.
-- `databricks/infrastructure/tfplan` — local plan file (option B); deleted after apply.
+- `<infra-repo>/infrastructure/tfplan` — local plan file (option B); deleted after apply.
 
 ### Report to the user
 
@@ -195,7 +195,7 @@ Step 2 reports "Nothing to do", then Steps 3–5. No `.github/workflows/*.yml` e
 - Apply only from a reviewed plan (`deploy.sh apply` hard-refuses without a saved `tfplan`).
 - Confirm catalog, schema, and MANAGED vs. EXTERNAL with the user.
 - Confirm the workspace target, as `create-catalog` does.
-- Follow `databricks/docs/naming-conventions.md`; require a compliant name for every volume, not
+- Follow `<infra-repo>/docs/naming-conventions.md`; require a compliant name for every volume, not
   just prod.
 - Keep one resource type per PR; use generic example names (`sales`, `finance`, `analytics`).
 - Add a volume as a committed `volumes.auto.tfvars` entry only.
@@ -230,4 +230,4 @@ Step 2 reports "Nothing to do", then Steps 3–5. No `.github/workflows/*.yml` e
   the live repo.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (workspace auth, saved plan) and `apply` (reviewed plan only).
 - [`docs/known-issues/default-provider-target.md`](../../../docs/known-issues/default-provider-target.md) — read: workspace targeting.
-- `databricks/docs/naming-conventions.md` — read: volume naming pattern (sibling repo).
+- `<infra-repo>/docs/naming-conventions.md` — read: volume naming pattern (sibling repo).

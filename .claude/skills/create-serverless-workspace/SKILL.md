@@ -13,7 +13,7 @@ metadata:
 ## Goal
 
 Create a serverless-only Databricks workspace on AWS (`compute_mode = "SERVERLESS"`) in the
-sibling `databricks` repo's `infrastructure/` Terraform project, against the S3-backed remote
+infra repo's `infrastructure/` Terraform project, against the S3-backed remote
 state. Databricks runs all compute in its own compute plane and manages default storage, so
 nothing is created in the user's AWS account: no cross-account IAM role, root S3 bucket, or VPC.
 Classic workspaces and Unity Catalog objects inside the workspace are out of scope.
@@ -71,11 +71,11 @@ Use `AskUserQuestion` for the ones with real tradeoffs.
 
 ### From the repo
 
-- `databricks/infrastructure/terraform.tfvars` (gitignored, optional) — existing `aws_region`.
+- `<infra-repo>/infrastructure/terraform.tfvars` (gitignored, optional) — existing `aws_region`.
 - `accelerator/.env` — the account and workspace profiles `deploy.sh` hands to Terraform.
-- `databricks/infrastructure/serverless_workspaces.auto.tfvars` (committed) — existing entries.
-- `databricks/infrastructure/account.auto.tfvars` (committed) — `databricks_account_id`, if set.
-- `databricks/infrastructure/backend.tf` — must already point at the S3 backend.
+- `<infra-repo>/infrastructure/serverless_workspaces.auto.tfvars` (committed) — existing entries.
+- `<infra-repo>/infrastructure/account.auto.tfvars` (committed) — `databricks_account_id`, if set.
+- `<infra-repo>/infrastructure/backend.tf` — must already point at the S3 backend.
 
 ### From upstream skills
 
@@ -115,12 +115,12 @@ because the provider rejects `credentials_id`, `storage_configuration_id`, and `
 
 Collect and confirm every input above. Say plainly what the user is getting: one billed Databricks
 workspace and nothing in AWS. Then add an entry to the `serverless_workspaces` map in
-`databricks/infrastructure/serverless_workspaces.auto.tfvars` (create the file if missing, with a
+`<infra-repo>/infrastructure/serverless_workspaces.auto.tfvars` (create the file if missing, with a
 header comment like the other `*.auto.tfvars` files). Fields: `workspace_name`, `aws_region`,
 `pricing_tier`, `admin_emails`, `admin_service_principals`. The file is committed: none of this is secret, and it all appears
 in every plan.
 
-First time only, write `databricks_account_id` into `databricks/infrastructure/account.auto.tfvars`
+First time only, write `databricks_account_id` into `<infra-repo>/infrastructure/account.auto.tfvars`
 (committed). Local auth (profiles) lives in `accelerator/.env`, not in any tfvars file.
 
 ### Step 2: Scaffold the module
@@ -131,7 +131,7 @@ Run exactly:
 bash ${CLAUDE_SKILL_DIR}/implement.sh
 ```
 
-Idempotent. Inside `databricks/infrastructure/` it scaffolds `mws_provider.tf` (the account-level
+Idempotent. Inside `<infra-repo>/infrastructure/` it scaffolds `mws_provider.tf` (the account-level
 provider, only if `create-workspace` has not already created it),
 `modules/serverless_workspace/{versions,variables,main,outputs}.tf`, root
 `serverless_workspaces.tf`, the `serverless_workspaces` variable, and two aggregated outputs. It
@@ -183,11 +183,11 @@ Check `serverless_workspace_statuses` (or the Account Console) until the new slu
 
 ### Files changed
 
-- `databricks/infrastructure/serverless_workspaces.auto.tfvars` — new map entry; committed.
-- `databricks/infrastructure/account.auto.tfvars` — `databricks_account_id`, first time; committed.
+- `<infra-repo>/infrastructure/serverless_workspaces.auto.tfvars` — new map entry; committed.
+- `<infra-repo>/infrastructure/account.auto.tfvars` — `databricks_account_id`, first time; committed.
 - First run only: `mws_provider.tf` (if missing), `modules/serverless_workspace/*.tf`,
   `serverless_workspaces.tf`, `variables.tf`, `outputs.tf`; committed.
-- `databricks/infrastructure/tfplan` — local plan file (option B); deleted after apply.
+- `<infra-repo>/infrastructure/tfplan` — local plan file (option B); deleted after apply.
 
 ### Report to the user
 
@@ -198,7 +198,7 @@ Check `serverless_workspace_statuses` (or the Account Console) until the new slu
 ## Verification
 
 - `terraform output serverless_workspace_urls` and `terraform output serverless_workspace_statuses`
-  in `databricks/infrastructure/` show the new slug, with status `RUNNING`.
+  in `<infra-repo>/infrastructure/` show the new slug, with status `RUNNING`.
 - `terraform state list | grep aws_` shows nothing new from this change.
 
 ## Rules
@@ -210,7 +210,7 @@ Check `serverless_workspace_statuses` (or the Account Console) until the new slu
 - Apply only from a reviewed plan.
 - Confirm the Databricks account ID, the workspace name, and that serverless (not classic) is
   intended.
-- Follow `databricks/docs/naming-conventions.md`. Its `<org>_<bu>_<env>` workspace rule covers
+- Follow `<infra-repo>/docs/naming-conventions.md`. Its `<org>_<bu>_<env>` workspace rule covers
   01-pattern workspaces only; a standalone workspace from this skill is not bound by it, but use it
   when the user says the workspace is for a specific business unit and tier.
 - Keep one resource type per PR; use generic example names (`sales`, `finance`, `analytics`).
@@ -247,4 +247,4 @@ Check `serverless_workspace_statuses` (or the Account Console) until the new slu
   Terraform here, never inline in the script; `scripts/check_template_drift.py` compares it with
   the live repo.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (account auth check, saved plan) and `apply` (reviewed plan only).
-- `databricks/docs/naming-conventions.md` — read: naming rules (sibling repo).
+- `<infra-repo>/docs/naming-conventions.md` — read: naming rules (sibling repo).

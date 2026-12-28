@@ -46,9 +46,9 @@ Terraform.
 
 ### From the repo
 
-- `databricks/docs/organization/01-pattern/<org-slug>/org-structure.yaml` (default location, or
+- `<infra-repo>/docs/organization/01-pattern/<org-slug>/org-structure.yaml` (default location, or
   wherever it lives) — the org model.
-- `databricks/docs/organization/patterns.md` — read in full: every pattern defined so far, its
+- `<infra-repo>/docs/organization/patterns.md` — read in full: every pattern defined so far, its
   strategy, and which Terraform module/scaffold script realizes it.
 - `docs/organization/<NN>-pattern/pattern-definition.md` for each candidate pattern — its shape
   and rules.
@@ -113,7 +113,7 @@ For `01-pattern`, for every business unit and shared department, and every envir
 under it:
 
 - **One dedicated workspace per (unit × environment tier)**, with `display_name`
-  `<org>_<bu_key>_<env>` per `databricks/docs/naming-conventions.md` (e.g. `<org>_retail_dev`). The Terraform `unit_key` itself must be underscore-only, no hyphens (a
+  `<org>_<bu_key>_<env>` per `<infra-repo>/docs/naming-conventions.md` (e.g. `<org>_retail_dev`). The Terraform `unit_key` itself must be underscore-only, no hyphens (a
   Terraform identifier rule — see `01-pattern/pattern-definition.md`). Its `aws_region` comes from
   `environment_regions[<env>]`, or the unit's own `region_overrides[<env>]` if stated — never
   unset or guessed. A single-region org has no `environment_regions` at all and every workspace
@@ -147,7 +147,7 @@ implication before the mapping goes further. Let the user decide whether to scop
 
 ### Step 3: Write the mapping
 
-Write (or update) `databricks/docs/organization/<pattern>/<org-slug>/databricks-mapping.md`
+Write (or update) `<infra-repo>/docs/organization/<pattern>/<org-slug>/databricks-mapping.md`
 (e.g. `01-pattern/<org-slug>/databricks-mapping.md`), structured as:
 
 1. **Pattern used** — which one (link its `pattern-definition.md`), and why it fits this org (or
@@ -174,9 +174,9 @@ conflict and ask; fix and re-check before finishing.
 
 ### Files changed
 
-- `databricks/docs/organization/<pattern>/<org-slug>/databricks-mapping.md` — created or updated;
+- `<infra-repo>/docs/organization/<pattern>/<org-slug>/databricks-mapping.md` — created or updated;
   **committed, not gitignored**.
-- `databricks/docs/organization/<pattern>/<org-slug>/org-structure.yaml` — moved only if the
+- `<infra-repo>/docs/organization/<pattern>/<org-slug>/org-structure.yaml` — moved only if the
   chosen pattern differs from the folder it was written under.
 
 ### Report to the user
@@ -199,7 +199,7 @@ conflict and ask; fix and re-check before finishing.
 - State, for each brand-new unit, that the pattern's one-time scaffold script must run before its
   data becomes a pure tfvars edit — that step is load-bearing, not a footnote.
 - Resolve every workspace's `aws_region` from `environment_regions`/`region_overrides`.
-- Follow `databricks/docs/naming-conventions.md`; link it, don't restate it.
+- Follow `<infra-repo>/docs/naming-conventions.md`; link it, don't restate it.
 
 ### Never
 
@@ -229,6 +229,6 @@ conflict and ask; fix and re-check before finishing.
 
 - [two-phase-unit-rollout.md](../../../docs/known-issues/two-phase-unit-rollout.md) — read: why
   a brand-new dedicated-workspace unit needs two PRs.
-- `databricks/docs/organization/patterns.md` — read: the pattern registry.
-- `databricks/docs/organization/01-pattern/pattern-definition.md` — read: `01-pattern`'s rules.
-- `databricks/docs/naming-conventions.md` — read: naming rules.
+- `<infra-repo>/docs/organization/patterns.md` — read: the pattern registry.
+- `<infra-repo>/docs/organization/01-pattern/pattern-definition.md` — read: `01-pattern`'s rules.
+- `<infra-repo>/docs/naming-conventions.md` — read: naming rules.

@@ -25,7 +25,7 @@ number-free names from `docs/skill-rename-map.tsv`.
 
 `clone-sibling-repos` and `setup-local-env` manage the accelerator's own environment.
 `scaffold-infrastructure` and `check-prerequisites` (with `manage-auth` as its drill-down) set up the Terraform project inside the sibling
-`databricks` repo and confirm it can run. They stop at "the project exists and terraform can run
+infra repo and confirm it can run. They stop at "the project exists and terraform can run
 against it"; they create no real infrastructure.
 
 CI/CD comes **before** any real infrastructure. By the time anything real is created, state
@@ -88,7 +88,7 @@ between all of these from what is actually on disk.
 
 ## 5. Rules that apply across a layer
 
-- **Foundation CI/CD** targets GitHub Actions only, and only the `databricks/infrastructure`
+- **Foundation CI/CD** targets GitHub Actions only, and only the `<infra-repo>/infrastructure`
   project (not application code). No skill types, echoes, or stores a secret; with OIDC and
   Workload Identity Federation there is none, and on the PAT/OAuth-M2M fallback the one secret is
   set by the user with `gh secret set` in their own terminal.
@@ -98,5 +98,5 @@ between all of these from what is actually on disk.
 - **Organization skills** never invent org structure the user did not state, never force an org
   onto a pattern that does not fit, never claim capabilities not built (row/column masking,
   service-principal groups), and keep every `prod` name compliant with
-  `databricks/docs/naming-conventions.md` on paper before anything is submitted.
+  `<infra-repo>/docs/naming-conventions.md` on paper before anything is submitted.
 - **Examples stay generic** across all layers; both repos are public.

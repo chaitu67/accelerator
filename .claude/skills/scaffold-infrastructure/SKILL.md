@@ -1,6 +1,6 @@
 ---
 name: scaffold-infrastructure
-description: Creates, or reuses if present, the Terraform project in the sibling databricks repo, scaffolded for deploying Databricks infrastructure on AWS. Use when the user asks to set up, initialize, or scaffold Databricks infrastructure-as-code, or before adding Terraform resources for Databricks. Not for checking the environment can run it (use check-prerequisites).
+description: Creates, or reuses if present, the Terraform project in the infra repo, scaffolded for deploying Databricks infrastructure on AWS. Use when the user asks to set up, initialize, or scaffold Databricks infrastructure-as-code, or before adding Terraform resources for Databricks. Not for checking the environment can run it (use check-prerequisites).
 metadata:
   layer: foundation
   kind: bootstrap
@@ -12,8 +12,8 @@ metadata:
 
 ## Goal
 
-Create `databricks/infrastructure/` as a Terraform project scaffold (provider config, variables,
-empty main/outputs) inside the sibling `databricks` repo, only if it does not already exist; an
+Create `<infra-repo>/infrastructure/` as a Terraform project scaffold (provider config, variables,
+empty main/outputs) inside the infra repo, only if it does not already exist; an
 existing one is reused untouched. It never runs `terraform init`/`plan`/`apply` and creates no
 cloud resources.
 
@@ -22,7 +22,7 @@ cloud resources.
 ### Use when
 
 - The user asks to set up, initialize, or scaffold Databricks infrastructure-as-code.
-- Terraform resources for Databricks are about to be added to the `databricks` repo and
+- Terraform resources for Databricks are about to be added to the infra repo and
   `infrastructure/` does not exist yet.
 - `check-prerequisites` reports the scaffold missing.
 
@@ -42,16 +42,16 @@ cloud resources.
 
 ### From the repo
 
-- The `databricks` repo as a sibling of `accelerator` (same parent directory), located by the
+- The infra repo as a sibling of `accelerator` (same parent directory), located by the
   script from the accelerator repo root (`git rev-parse --show-toplevel`).
 
 ### From upstream skills
 
-- `clone-sibling-repos` — the cloned `databricks` repo.
+- `clone-sibling-repos` — the cloned infra repo.
 
 ## Prerequisites
 
-- [ ] The `databricks` repo is cloned next to `accelerator` — established by `clone-sibling-repos`.
+- [ ] The infra repo is cloned next to `accelerator` — established by `clone-sibling-repos`.
 
 ## Workflow
 
@@ -73,7 +73,7 @@ bash ${CLAUDE_SKILL_DIR}/init.sh
 It resolves the accelerator repo root itself (via `git rev-parse --show-toplevel`), so it works
 from any cwd.
 
-- `databricks` repo missing: the script errors out with instructions to run `clone-sibling-repos`
+- infra repo missing: the script errors out with instructions to run `clone-sibling-repos`
   first. Run that skill, then rerun this step.
 - `infrastructure/` already exists: the script leaves it completely untouched, reports the
   existing path, and exits. This is a no-op; go to Step 2.
@@ -81,14 +81,14 @@ from any cwd.
 
 ### Step 2: Validate the scaffold
 
-Confirm `databricks/infrastructure/` contains every file listed under Outputs. If any is missing
+Confirm `<infra-repo>/infrastructure/` contains every file listed under Outputs. If any is missing
 on a fresh scaffold, report it; do not hand-write or regenerate the scaffold.
 
 ## Outputs
 
 ### Files changed
 
-Created in `databricks/infrastructure/` only when the directory did not exist:
+Created in `<infra-repo>/infrastructure/` only when the directory did not exist:
 
 - `versions.tf` — Terraform version constraint plus required providers: `databricks/databricks`
   and `hashicorp/aws`.
@@ -110,9 +110,9 @@ Created in `databricks/infrastructure/` only when the directory did not exist:
 
 ## Verification
 
-- `ls databricks/infrastructure/` shows `versions.tf`, `providers.tf`, `variables.tf`, `main.tf`,
+- `ls <infra-repo>/infrastructure/` shows `versions.tf`, `providers.tf`, `variables.tf`, `main.tf`,
   `outputs.tf`, `backend.tf`, `terraform.tfvars.example`, `.gitignore`.
-- `databricks/infrastructure/.gitignore` lists `terraform.tfvars`.
+- `<infra-repo>/infrastructure/.gitignore` lists `terraform.tfvars`.
 
 ## Rules
 

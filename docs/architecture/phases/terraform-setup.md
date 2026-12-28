@@ -1,7 +1,7 @@
 # terraform-setup skills
 
 The skills in this phase set up the Terraform *project* inside the sibling
-`databricks` repo (cloned via [clone-sibling-repos](../../../.claude/skills/clone-sibling-repos/SKILL.md)) and
+infra repo (cloned via [clone-sibling-repos](../../../.claude/skills/clone-sibling-repos/SKILL.md)) and
 confirm the environment can actually run it. This is distinct from `clone-sibling-repos`/`setup-local-env`, which manage the
 `accelerator` repo's own tooling and local environment.
 
@@ -14,7 +14,7 @@ is scaffold → CI/CD → first real deployment, not scaffold → deployment →
 ## Skills in this phase
 
 - `scaffold-infrastructure` — creates the `infrastructure/` Terraform project inside
-  `databricks/` (or reuses it if it already exists).
+  `<infra-repo>/` (or reuses it if it already exists).
 - `check-prerequisites` — read-only audit of everything needed to actually run
   `terraform init/plan/apply` (repo, scaffold, CLI tools, AWS/Databricks authentication). If
   the AWS or Databricks check fails, drills into `manage-auth`, which gets `aws sts get-caller-identity` and

@@ -17,6 +17,9 @@ provider. CI is out of scope: GitHub Actions authenticates with OIDC and has no 
 - Empty means unset; blanks in `.env.example` never clear anything.
 - Locally `.env` wins over the shell, with a warning naming the key.
 - The loader refuses a `.env` that git tracks or that is not mode 600/400.
+- `.env` also holds two non-auth config keys, `INFRA_REPO_URL` and `INFRA_REPO_DIR`, which say
+  which infra repo the skills work against. Scripts read them only through
+  `scripts/lib/infra.sh`; `manage-auth/auth.sh set` accepts them and `status` shows them.
 
 ## 2. Methods
 

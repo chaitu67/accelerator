@@ -1,7 +1,7 @@
 # platform-deployment skills
 
 The skills in this phase create **real, billed** Databricks/AWS infrastructure inside
-the sibling `databricks` repo's `infrastructure/` Terraform project. This is the group that
+the infra repo's `infrastructure/` Terraform project. This is the group that
 actually runs `terraform apply` for the first time against real resources.
 
 ## Why this comes after terraform-setup and github-cicd, not right after terraform-setup
@@ -9,7 +9,7 @@ actually runs `terraform apply` for the first time against real resources.
 This group deliberately runs last in the setup sequence:
 
 ```
-clone-sibling-repos          -> get the databricks repo
+clone-sibling-repos          -> get the infra repo
 setup-local-env             -> local tooling (terraform, aws, databricks, gh)
 terraform-setup             -> scaffold the Terraform project, confirm the environment
 github-cicd                 -> remote S3 backend + GitHub Actions pipeline
@@ -60,10 +60,10 @@ Renumbering this as `platform-deployment`, run *after* `github-cicd`, means:
 
 `create-catalog` and `manage-catalog-access` both enforce an enterprise naming convention for `environment = "prod"`
 catalogs/groups, via real Terraform `validation` blocks on `var.catalogs`/`var.groups` in
-`databricks/infrastructure/variables.tf` (not just conversational discipline) — `dev`/`stg`
+`<infra-repo>/infrastructure/variables.tf` (not just conversational discipline) — `dev`/`stg`
 entries are never restricted. The canonical definition, including the group-type vocabulary
 (`acl` implemented, `sp`/`abac` reserved for capabilities not yet built) lives in
-`databricks/docs/naming-conventions.md` — read it before running `create-catalog`'s Step 2 or `manage-catalog-access`'s Step 1 for
+`<infra-repo>/docs/naming-conventions.md` — read it before running `create-catalog`'s Step 2 or `manage-catalog-access`'s Step 1 for
 a `prod` entry.
 
 ## Before running anything in this phase

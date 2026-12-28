@@ -142,7 +142,7 @@ Record them for the PR body.
 - Keep the exact H2 and H3 skeleton, in order, including `None.` sections.
 - Write the description in third person, with "Use when" and a "Not for" neighbor.
 - Set `metadata.risk` to the worst case, not the usual case.
-- Link to `databricks/docs/naming-conventions.md` and shared docs rather than restating them.
+- Link to `<infra-repo>/docs/naming-conventions.md` and shared docs rather than restating them.
 
 ### Never
 

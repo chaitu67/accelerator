@@ -7,8 +7,9 @@ set -euo pipefail
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
-WORKSPACE_ROOT="$(dirname "$ACCELERATOR_ROOT")"
-INFRA_DIR="$WORKSPACE_ROOT/databricks/infrastructure"
+# Infra repo location: scripts/lib/infra.sh (INFRA_REPO_DIR / INFRA_REPO_URL in .env).
+# shellcheck source=../../../scripts/lib/infra.sh
+. "$ACCELERATOR_ROOT/scripts/lib/infra.sh"
 BACKEND_FILE="$INFRA_DIR/backend.tf"
 
 BUCKET="${1:-}"
@@ -35,13 +36,15 @@ if [ -f "$BACKEND_FILE" ] && grep -qE '^\s*backend\s+"s3"\s*\{' "$BACKEND_FILE" 
   exit 1
 fi
 
-echo "== Writing remote backend config to $BACKEND_FILE =="
+# State key is per infra repo, so two repos can share one state bucket.
+STATE_KEY="$(basename "$INFRA_REPO")/infrastructure/terraform.tfstate"
+echo "== Writing remote backend config to $BACKEND_FILE (key $STATE_KEY) =="
 if [ -n "$TABLE" ]; then
   cat > "$BACKEND_FILE" <<EOF
 terraform {
   backend "s3" {
     bucket         = "$BUCKET"
-    key            = "databricks/infrastructure/terraform.tfstate"
+    key            = "$STATE_KEY"
     region         = "$REGION"
     dynamodb_table = "$TABLE"
     encrypt        = true
@@ -53,7 +56,7 @@ else
 terraform {
   backend "s3" {
     bucket       = "$BUCKET"
-    key          = "databricks/infrastructure/terraform.tfstate"
+    key          = "$STATE_KEY"
     region       = "$REGION"
     use_lockfile = true # S3-native locking (Terraform >= 1.10) -- no DynamoDB table
     encrypt      = true

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Commits uncommitted changes in the databricks repo to a branch (creating one
+# Commits uncommitted changes in the infra repo to a branch (creating one
 # if currently on the base branch), pushes it, and opens a PR against the base
 # branch. Never pushes to the base branch directly, never merges anything --
 # this is strictly branch -> commit -> push -> open PR, full stop.
@@ -7,8 +7,9 @@ set -euo pipefail
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
-WORKSPACE_ROOT="$(dirname "$ACCELERATOR_ROOT")"
-DATABRICKS_REPO="$WORKSPACE_ROOT/databricks"
+# Infra repo location: scripts/lib/infra.sh (INFRA_REPO_DIR / INFRA_REPO_URL in .env).
+# shellcheck source=../../../scripts/lib/infra.sh
+. "$ACCELERATOR_ROOT/scripts/lib/infra.sh"
 
 BRANCH_NAME="${1:-}"
 COMMIT_MESSAGE="${2:-}"
@@ -29,8 +30,8 @@ if [ "$BRANCH_NAME" = "$BASE_BRANCH" ]; then
   exit 1
 fi
 
-if [ ! -d "$DATABRICKS_REPO/.git" ]; then
-  echo "Error: databricks repo not found at $DATABRICKS_REPO -> run clone-sibling-repos first." >&2
+if [ ! -d "$INFRA_REPO/.git" ]; then
+  echo "Error: infra repo not found at $INFRA_REPO -> run clone-sibling-repos first." >&2
   exit 1
 fi
 
@@ -38,7 +39,7 @@ for bin in git gh; do
   command -v "$bin" >/dev/null 2>&1 || { echo "$bin not on PATH -> run the setup-local-env skill first." >&2; exit 1; }
 done
 
-cd "$DATABRICKS_REPO"
+cd "$INFRA_REPO"
 
 # Local auth comes from accelerator/.env (docs/auth-standard.md).
 # shellcheck source=../../../scripts/lib/auth.sh

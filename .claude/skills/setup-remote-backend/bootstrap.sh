@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Idempotent bootstrap of the S3 bucket (and, optionally, DynamoDB lock
-# table) that will hold the databricks/infrastructure Terraform project's
+# table) that will hold the infra repo's infrastructure/ Terraform project's
 # remote state. Plain AWS CLI calls, not Terraform -- this project can't
 # create the very backend it needs to initialize against.
 set -euo pipefail

@@ -10,13 +10,15 @@ set -euo pipefail
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
-WORKSPACE_ROOT="$(dirname "$ACCELERATOR_ROOT")"
-TARGET_REPO="${1:-$WORKSPACE_ROOT/databricks}"
+# Infra repo location: scripts/lib/infra.sh (INFRA_REPO_DIR / INFRA_REPO_URL in .env).
+# shellcheck source=../../../scripts/lib/infra.sh
+. "$ACCELERATOR_ROOT/scripts/lib/infra.sh"
+TARGET_REPO="${1:-$INFRA_REPO}"
 WORKFLOWS_DIR="$TARGET_REPO/.github/workflows"
 
 if [ ! -d "$TARGET_REPO/.git" ]; then
   echo "Error: target repo not found at $TARGET_REPO (or not a git repo)." >&2
-  echo "Usage: scaffold.sh [path-to-target-repo]  (default: \$WORKSPACE_ROOT/databricks)" >&2
+  echo "Usage: scaffold.sh [path-to-target-repo]  (default: the infra repo, see scripts/lib/infra.sh)" >&2
   exit 1
 fi
 

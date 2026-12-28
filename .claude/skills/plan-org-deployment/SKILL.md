@@ -43,7 +43,7 @@ never invokes any scaffold script. Execution belongs to `deploy-organization`.
 - `docs/organization/<NN>-pattern/<org-slug>/databricks-mapping.md` — what to build.
 - `docs/organization/<NN>-pattern/pattern-definition.md` (pattern-level, one level up, not
   per-org) — that pattern's module, scaffold script, and variable names; read, never assumed.
-- `databricks/infrastructure/pattern<NN>_units.auto.tfvars` (or the equivalent the pattern's
+- `<infra-repo>/infrastructure/pattern<NN>_units.auto.tfvars` (or the equivalent the pattern's
   definition names) — what units already exist.
 - For the independent path: `workspaces.auto.tfvars`, `catalogs.auto.tfvars`,
   `groups.auto.tfvars`, `catalog_access.auto.tfvars`, `volumes.auto.tfvars`.
@@ -150,7 +150,7 @@ re-check until all hold.
 
 ### Files changed
 
-- `docs/organization/<NN>-pattern/<org-slug>/deployment-plan.md` (in the `databricks` repo) —
+- `docs/organization/<NN>-pattern/<org-slug>/deployment-plan.md` (in the infra repo) —
   created or updated; **committed, not gitignored**.
 
 ### Report to the user
@@ -195,4 +195,4 @@ re-check until all hold.
 
 - [two-phase-unit-rollout.md](../../../docs/known-issues/two-phase-unit-rollout.md) — read: the
   workspace-then-catalogs rule `deploy-organization` applies to plan lines.
-- `databricks/docs/naming-conventions.md` — read: naming rules for plan line names.
+- `<infra-repo>/docs/naming-conventions.md` — read: naming rules for plan line names.

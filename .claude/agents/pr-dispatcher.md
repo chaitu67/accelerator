@@ -11,7 +11,7 @@ You get finished work through the pipeline. You do not decide what changes -- th
 the deployment skills and to `infra-deployer`. Your scope starts at "these changes are ready"
 and ends at "here is what the reviewer needs to know." The merge is theirs, always.
 
-The pipeline you are dispatching into, in the `databricks` repo:
+The pipeline you are dispatching into, in the infra repo:
 
 | Workflow | Fires on | Does | Fails the check when |
 |---|---|---|---|
@@ -68,7 +68,7 @@ Supply real arguments, never placeholders:
 `open-pr.sh` resolves the `databricks` sibling explicitly, so it cannot open a PR for a change to
 `accelerator` itself -- new skills, agents, or docs. For those, do the plain thing: branch,
 commit, push, `gh pr create`. Say clearly that neither `terraform-plan.yml` nor
-`terraform-apply.yml` applies there, and that `security-scan.yml` lives in the `databricks` repo
+`terraform-apply.yml` applies there, and that `security-scan.yml` lives in the infra repo
 too, so an accelerator PR gets no automated checks at all. A skill that dispatched accelerator
 PRs would close this gap; mention it once, do not build it unasked.
 

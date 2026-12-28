@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
 # Read-only audit of everything needed to run terraform init/plan/apply
-# against the databricks/infrastructure Terraform project. Never installs,
+# against the infra repo's infrastructure/ Terraform project. Never installs,
 # configures, or writes anything itself — only reports pass/fail and points
 # at the skill/command that fixes each gap.
 set -uo pipefail
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
-WORKSPACE_ROOT="$(dirname "$ACCELERATOR_ROOT")"
-DATABRICKS_REPO="$WORKSPACE_ROOT/databricks"
-INFRA_DIR="$DATABRICKS_REPO/infrastructure"
+# Infra repo location: scripts/lib/infra.sh (INFRA_REPO_DIR / INFRA_REPO_URL in .env).
+# shellcheck source=../../../scripts/lib/infra.sh
+. "$ACCELERATOR_ROOT/scripts/lib/infra.sh"
 
 FAIL=0
 ok()   { echo "  [OK]   $1"; }
 warn() { echo "  [WARN] $1"; }
 bad()  { echo "  [MISSING] $1"; FAIL=1; }
 
-echo "== 1. Sibling databricks repo =="
-if [ -d "$DATABRICKS_REPO/.git" ]; then
-  ok "found at $DATABRICKS_REPO"
+echo "== 1. Infra repo ($(basename "$INFRA_REPO")) =="
+if [ -d "$INFRA_REPO/.git" ]; then
+  ok "found at $INFRA_REPO"
 else
-  bad "not found at $DATABRICKS_REPO -> run the clone-sibling-repos skill"
+  bad "not found at $INFRA_REPO -> run the clone-sibling-repos skill"
 fi
 
 echo

@@ -12,7 +12,7 @@ metadata:
 
 ## Goal
 
-Answer "am I actually ready to run terraform against `databricks/infrastructure/`?" in one
+Answer "am I actually ready to run terraform against `<infra-repo>/infrastructure/`?" in one
 read-only pass over every prerequisite, naming the exact fix (usually another skill) for each
 gap. It installs, configures and writes nothing itself; authentication gaps are handed to
 `manage-auth`.
@@ -40,10 +40,10 @@ gap. It installs, configures and writes nothing itself; authentication gaps are 
 
 ### From the repo
 
-- Sibling `databricks` repo and its `infrastructure/` directory.
-- `databricks/infrastructure/versions.tf` — the Terraform `required_version` constraint
+- Sibling infra repo and its `infrastructure/` directory.
+- `<infra-repo>/infrastructure/versions.tf` — the Terraform `required_version` constraint
   (`>= 1.5.0` as scaffolded).
-- `databricks/infrastructure/terraform.tfvars` — presence only (optional).
+- `<infra-repo>/infrastructure/terraform.tfvars` — presence only (optional).
 - `accelerator/.env` — loaded through `scripts/lib/env.sh`; credentials are checked with
   `manage-auth/auth.sh check aws` and `check databricks`.
 
@@ -77,7 +77,7 @@ bash ${CLAUDE_SKILL_DIR}/check.sh
 It works from any cwd, prints `[OK]` / `[WARN]` / `[MISSING]` per item, and exits non-zero if
 anything required is missing. It checks, in order:
 
-1. **Sibling `databricks` repo** cloned next to `accelerator`.
+1. **Sibling infra repo** cloned next to `accelerator`.
 2. **`infrastructure/` Terraform scaffold** exists inside it.
 3. **CLI tools** on `PATH`: `terraform`, `aws`, `databricks` — plus that the installed Terraform
    version satisfies the `required_version` constraint in `versions.tf` (`>= 1.5.0` as scaffolded).

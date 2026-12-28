@@ -48,9 +48,9 @@ touched. Its output feeds `map-org-pattern` and `plan-org-deployment`.
 
 ### From the repo
 
-- `databricks/docs/naming-conventions.md` — environment tiers and domain character rules the
+- `<infra-repo>/docs/naming-conventions.md` — environment tiers and domain character rules the
   gathered vocabulary must line up with, since `map-org-pattern` later validates against it.
-- `databricks/docs/organization/patterns.md` (if it exists) — only to see which org-instance
+- `<infra-repo>/docs/organization/patterns.md` (if it exists) — only to see which org-instance
   folders already exist under each pattern (`docs/organization/<N>-pattern/<org-slug>/`), not to
   pick a pattern.
 - An existing `org-structure.yaml` for this org slug, under whichever pattern folder it lives in.
@@ -61,8 +61,8 @@ touched. Its output feeds `map-org-pattern` and `plan-org-deployment`.
 
 ## Prerequisites
 
-- [ ] The sibling `databricks` repo is present (established by `clone-sibling-repos`) and
-  `databricks/docs/naming-conventions.md` exists; read it if not already in this conversation.
+- [ ] The infra repo is present (established by `clone-sibling-repos`) and
+  `<infra-repo>/docs/naming-conventions.md` exists; read it if not already in this conversation.
 
 ## Workflow
 
@@ -77,7 +77,7 @@ Copy this checklist and tick it off as you go:
 
 ### Step 1: Check for an existing model
 
-Skim `databricks/docs/organization/patterns.md` (if it exists) for existing org folders. Look for
+Skim `<infra-repo>/docs/organization/patterns.md` (if it exists) for existing org folders. Look for
 an `org-structure.yaml` for this org's slug. If one exists, this is an **update**, not a fresh
 discovery: show the user the current model and ask what is changing rather than re-asking
 everything.
@@ -104,11 +104,11 @@ literal; confirm rather than transcribe blindly.
 
 ### Step 3: Write org-structure.yaml
 
-Write (or update) `databricks/docs/organization/01-pattern/<org-slug>/org-structure.yaml`.
+Write (or update) `<infra-repo>/docs/organization/01-pattern/<org-slug>/org-structure.yaml`.
 `01-pattern` is the default location (the first defined pattern); `map-org-pattern` may relocate
 the org's whole folder once it decides which pattern actually applies. Every org gets its own
 subfolder, even when several orgs share a pattern; never write two orgs' files into one flat
-folder. Create `databricks/docs/organization/` if it does not exist. In the comments, "interview item N"
+folder. Create `<infra-repo>/docs/organization/` if it does not exist. In the comments, "interview item N"
 (or "Phase 1 item N" in older files) means item N of the interview.
 
 ```yaml
@@ -161,7 +161,7 @@ move into mapping questions.
 
 ### Files changed
 
-- `databricks/docs/organization/01-pattern/<org-slug>/org-structure.yaml` — created or updated;
+- `<infra-repo>/docs/organization/01-pattern/<org-slug>/org-structure.yaml` — created or updated;
   **committed, not gitignored** (none of it is secret, same as every `*.auto.tfvars` file the
   platform skills produce).
 
@@ -212,4 +212,4 @@ move into mapping questions.
 
 - [interview-questions.md](interview-questions.md) — read: the nine interview items, their order,
   and why environments come last.
-- `databricks/docs/naming-conventions.md` — read: tiers and domain character rules.
+- `<infra-repo>/docs/naming-conventions.md` — read: tiers and domain character rules.

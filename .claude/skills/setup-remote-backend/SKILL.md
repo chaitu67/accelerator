@@ -1,6 +1,6 @@
 ---
 name: setup-remote-backend
-description: Moves the databricks repo's Terraform state from local disk to a shared remote S3 backend with state locking, so a laptop and GitHub Actions runners use the same state safely. Use when the CI/CD audit reports local state still in use, or the user asks to set up remote Terraform state or a shared backend. Not for CI authentication (use configure-github-oidc).
+description: Moves the infra repo's Terraform state from local disk to a shared remote S3 backend with state locking, so a laptop and GitHub Actions runners use the same state safely. Use when the CI/CD audit reports local state still in use, or the user asks to set up remote Terraform state or a shared backend. Not for CI authentication (use configure-github-oidc).
 metadata:
   layer: foundation
   kind: bootstrap
@@ -13,7 +13,7 @@ metadata:
 ## Goal
 
 Create an S3 state bucket (and optionally a DynamoDB lock table) and migrate the
-`databricks/infrastructure` Terraform project's state into it, so a GitHub Actions runner and a
+`<infra-repo>/infrastructure` Terraform project's state into it, so a GitHub Actions runner and a
 laptop read and write one shared state. A runner has no access to a state file on someone's
 laptop, and two independent local states would drift and corrupt each other's view of what is
 deployed. It does not manage the bucket/table with Terraform, and it never deletes or repoints
@@ -57,9 +57,9 @@ annoying to unwind later.
 
 ### From the repo
 
-- `databricks/infrastructure/terraform.tfvars` — `aws_region` default.
-- `databricks/infrastructure/backend.tf` — current backend block (rewritten by Step 3).
-- `databricks/infrastructure/versions.tf` — `required_version` constraint.
+- `<infra-repo>/infrastructure/terraform.tfvars` — `aws_region` default.
+- `<infra-repo>/infrastructure/backend.tf` — current backend block (rewritten by Step 3).
+- `<infra-repo>/infrastructure/versions.tf` — `required_version` constraint.
 
 ### From upstream skills
 
@@ -114,7 +114,7 @@ Execute:
 bash ${CLAUDE_SKILL_DIR}/migrate.sh <bucket-name> <region> [lock-table-name]
 ```
 
-- Rewrites `databricks/infrastructure/backend.tf` with an active `backend "s3"` block —
+- Rewrites `<infra-repo>/infrastructure/backend.tf` with an active `backend "s3"` block —
   `use_lockfile = true` if no lock table was given, `dynamodb_table = "<name>"` if one was.
   Refuses to run if the file already has a different active backend block. If `backend.tf`
   already has an active (uncommented) `backend "s3"` block, stop and ask before overwriting it.
@@ -142,8 +142,8 @@ the failing step.
 
 ### Files changed
 
-- `databricks/infrastructure/backend.tf` — active `backend "s3"` block; committed.
-- `databricks/infrastructure/versions.tf` — `required_version` raised for S3-native locking; committed.
+- `<infra-repo>/infrastructure/backend.tf` — active `backend "s3"` block; committed.
+- `<infra-repo>/infrastructure/versions.tf` — `required_version` raised for S3-native locking; committed.
 - Local `terraform.tfstate`/`terraform.tfstate.backup` — left in place, gitignored, not authoritative.
 
 ### Report to the user

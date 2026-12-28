@@ -11,7 +11,7 @@ Comments and `description` strings are ignored: an instance repo may word them f
 account. Any other difference is drift. A template whose target does not exist in the live repo
 is reported as SKIP (that skill has not been used there), not drift.
 
-  python3 scripts/check_template_drift.py --live ../databricks          # default: sibling repo
+  python3 scripts/check_template_drift.py                              # default: the infra repo
   python3 scripts/check_template_drift.py --live ../databricks --diff   # show normalized diffs
 """
 import argparse
@@ -59,9 +59,26 @@ def targets(skill_dir, live):
             yield (f, name), f"infrastructure/{file_stem}.tf :: {kind} {name}", block(text, name)
 
 
+def default_live():
+    """Same order as scripts/lib/infra.sh, minus .env (pass --live or export INFRA_REPO_DIR)."""
+    import os
+    d = os.environ.get("INFRA_REPO_DIR")
+    if d:
+        return Path(d) if os.path.isabs(d) else REPO.parent / d
+    name = None
+    url = os.environ.get("INFRA_REPO_URL")
+    if not url:
+        lst = REPO / ".claude/skills/clone-sibling-repos/repos.txt"
+        if lst.exists():
+            url = next((l.strip() for l in lst.read_text().splitlines() if l.strip() and not l.strip().startswith("#")), None)
+    if url:
+        name = url.rstrip("/").split("/")[-1].split(":")[-1].removesuffix(".git")
+    return REPO.parent / (name or "databricks")
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--live", default=str(REPO.parent / "databricks"), help="path to the live infrastructure repo")
+    ap.add_argument("--live", default=str(default_live()), help="path to the live infrastructure repo (default: INFRA_REPO_DIR, else repos.txt, else ../databricks)")
     ap.add_argument("--diff", action="store_true", help="print normalized diffs for drifted files")
     args = ap.parse_args(argv)
     live = Path(args.live).resolve()

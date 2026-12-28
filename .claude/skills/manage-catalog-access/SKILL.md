@@ -48,7 +48,7 @@ grants later (or the reverse, if the group exists).
 - **Group slug** — for `environment = "dev"` (or `stg`) any name works (e.g. `data-engineers`).
   For `environment = "prod"` it must match the group pattern
   `acl_<env>_<domain>[_<subdomain>]_<role>` (e.g. `acl_prod_analytics_reader`,
-  `acl_prod_sales_events_writer`) from `databricks/docs/naming-conventions.md`, enforced by a
+  `acl_prod_sales_events_writer`) from `<infra-repo>/docs/naming-conventions.md`, enforced by a
   Terraform `validation` block on `var.groups` at `terraform plan`. The leading `acl_` is a
   reserved vocabulary slot (alongside `sp`/`abac`, reserved for not-yet-built capabilities)
   marking an object-level-grant group, not "any Databricks group". Never silently rename; show the
@@ -69,9 +69,9 @@ grants later (or the reverse, if the group exists).
 
 ### From the repo
 
-- `databricks/infrastructure/account.auto.tfvars` — `databricks_account_id`, reused.
-- `databricks/infrastructure/catalogs.auto.tfvars` — catalogs and their `schemas`.
-- `databricks/infrastructure/groups.auto.tfvars`, `catalog_access.auto.tfvars` — existing entries.
+- `<infra-repo>/infrastructure/account.auto.tfvars` — `databricks_account_id`, reused.
+- `<infra-repo>/infrastructure/catalogs.auto.tfvars` — catalogs and their `schemas`.
+- `<infra-repo>/infrastructure/groups.auto.tfvars`, `catalog_access.auto.tfvars` — existing entries.
 - `accelerator/.env` — the workspace and account profiles `deploy.sh` hands to Terraform.
 
 ### From upstream skills
@@ -117,8 +117,8 @@ instance), with **two provider scopes in one skill**:
 ### Step 1: Gather details and write the tfvars entries
 
 Collect and confirm the inputs. Write/update entries in
-`databricks/infrastructure/groups.auto.tfvars` and
-`databricks/infrastructure/catalog_access.auto.tfvars` (create either if missing; no `.example` —
+`<infra-repo>/infrastructure/groups.auto.tfvars` and
+`<infra-repo>/infrastructure/catalog_access.auto.tfvars` (create either if missing; no `.example` —
 the shape is in `modules/group/variables.tf` and root `variables.tf`'s `catalog_grants`
 description). A group needing both catalog-level and schema-level privileges gets two separate
 `catalog_grants` entries, because `databricks_grants` takes exactly one securable argument. Both
@@ -188,11 +188,11 @@ grants.
 
 ### Files changed
 
-- `databricks/infrastructure/groups.auto.tfvars` — group entries; committed.
-- `databricks/infrastructure/catalog_access.auto.tfvars` — grant entries; committed.
+- `<infra-repo>/infrastructure/groups.auto.tfvars` — group entries; committed.
+- `<infra-repo>/infrastructure/catalog_access.auto.tfvars` — grant entries; committed.
 - First run only: `modules/group/*.tf`, `groups.tf`, `catalog_access.tf`, `variables.tf`,
   `outputs.tf`; committed.
-- `databricks/infrastructure/tfplan` — local plan file (option B); deleted after apply.
+- `<infra-repo>/infrastructure/tfplan` — local plan file (option B); deleted after apply.
 
 ### Report to the user
 
@@ -214,7 +214,7 @@ grants.
 - Apply only from a reviewed plan (`deploy.sh apply` hard-refuses without a saved `tfplan`).
 - Ask explicitly which privileges a group needs.
 - Confirm the workspace target, as `create-catalog` does.
-- Follow `databricks/docs/naming-conventions.md`; for a `prod` group, require a compliant name.
+- Follow `<infra-repo>/docs/naming-conventions.md`; for a `prod` group, require a compliant name.
 - Keep one resource type per PR; use generic example names (`sales`, `finance`, `analytics`).
 - Add groups and grants as committed `*.auto.tfvars` entries only.
 
@@ -254,4 +254,4 @@ grants.
   the live repo.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (account + workspace auth, saved plan) and `apply` (reviewed plan only).
 - [`docs/known-issues/default-provider-target.md`](../../../docs/known-issues/default-provider-target.md) — read: workspace targeting.
-- `databricks/docs/naming-conventions.md` — read: group naming pattern and type vocabulary (sibling repo).
+- `<infra-repo>/docs/naming-conventions.md` — read: group naming pattern and type vocabulary (sibling repo).

@@ -14,7 +14,7 @@ metadata:
 
 Confirm one new environment tier for a unit that already exists and already has a lower tier
 deployed, verify `dev` before `stg` before `prod` against real state, and record the tier in
-`org-structure.yaml` and `databricks-mapping.md` (sibling `databricks` repo) for
+`org-structure.yaml` and `databricks-mapping.md` (infra repo) for
 `deploy-environment-tier`. It never creates the unit, never decides pattern or catalog shape (inherited
 from the org's `databricks-mapping.md`/`pattern-definition.md`), never asks about lines of business,
 and never touches Terraform.
@@ -48,7 +48,7 @@ and never touches Terraform.
 - `docs/organization/<NN>-pattern/<org-slug>/org-structure.yaml` — the unit's `environments`, `region_overrides`, `organization.regions`, `environment_regions`, `dr` block.
 - `docs/organization/<NN>-pattern/<org-slug>/databricks-mapping.md` — the unit's row.
 - `docs/organization/<NN>-pattern/pattern-definition.md` — the unit's shape rules.
-- `databricks/infrastructure/` — which `pattern<NN>_units_<unit_key>.tf` files (`<bu_key>_<env>`) exist.
+- `<infra-repo>/infrastructure/` — which `pattern<NN>_units_<unit_key>.tf` files (`<bu_key>_<env>`) exist.
 
 ### From upstream skills
 
@@ -63,7 +63,7 @@ and never touches Terraform.
 - [ ] The org's `pattern-definition.md` has been read — apply its shape rules mechanically, as
   `map-org-pattern`/`discover-business-unit` do; invent no variation for this tier.
 - [ ] Real deployed state is known: which of the unit's tiers have a scaffolded
-  `pattern<NN>_units_<unit_key>.tf` under `databricks/infrastructure/`, and whether each has actually
+  `pattern<NN>_units_<unit_key>.tf` under `<infra-repo>/infrastructure/`, and whether each has actually
   merged and applied (not just an open PR) — via `terraform output workspace_urls` / the Account
   Console, or ask the user. This, not `org-structure.yaml`'s `environments` list (which can include
   tiers requested but never built), is what ordering is validated against.
