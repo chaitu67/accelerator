@@ -134,6 +134,11 @@ In the infra repo, add the application ID from Step 4 to the dev workspace entry
 `databricks_mws_permission_assignment` to add, with no destroy. Merge, approve the apply, and
 check it finishes.
 
+Then, in a second PR, add the same application ID to `entitlements.auto.tfvars`
+(`manage-catalog-access`; `workspace_access = true` only). Where the workspace's `users` group
+carries no default entitlements, workspace access alone gets a 403 from every workspace API. The
+plan must show one `databricks_entitlements` to add.
+
 Data access is separate. Before the first deploy, `deploy-data-contract` puts the identity in the
 domain's `acl_<env>_<domain>_writer` group.
 
