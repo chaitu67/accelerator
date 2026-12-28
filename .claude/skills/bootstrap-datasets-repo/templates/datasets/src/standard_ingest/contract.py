@@ -32,6 +32,10 @@ PHYSICAL_TYPE = re.compile(
     r"|binary|decimal\(\d+,\s*\d+\))$"
 )
 ENV_TOKEN = "${env}"
+# A dataset's folder: datasets/<domain>/<table>/, holding these files (docs/dataset-standard.md, section 2).
+CONTRACT_FILE = "contract.odcs.yaml"
+PIPELINE_FILE = "pipeline.py"
+JOB_FILE = "job.yml"
 AUDIT_COLUMNS = ("_source_file", "_loaded_at")
 RESCUE_COLUMN = "_rescued_data"
 
@@ -282,10 +286,29 @@ def to_spec(doc: dict, env: str) -> DatasetSpec:
     )
 
 
-def discover(contracts_dir: str | Path, env: str) -> list[DatasetSpec]:
-    """Specs for every active or draft contract under contracts_dir, sorted by name."""
+def contract_files(datasets_dir: str | Path) -> list[Path]:
+    """Every datasets/<domain>/<table>/contract.odcs.yaml, sorted."""
+    return sorted(Path(datasets_dir).glob(f"*/*/{CONTRACT_FILE}"))
+
+
+def layout_errors(contract_path: str | Path, doc: dict) -> list[str]:
+    """The folder must be datasets/<domain>/<table>/ for the contract's own domain and name."""
+    path = Path(contract_path)
+    table_dir, domain_dir = path.parent.name, path.parent.parent.name
+    errs = []
+    if path.name != CONTRACT_FILE:
+        errs.append(f"the contract file must be named {CONTRACT_FILE}")
+    if doc.get("domain") and domain_dir != doc["domain"]:
+        errs.append(f"folder {domain_dir!r} is not the contract's domain {doc['domain']!r}")
+    if doc.get("name") and table_dir != doc["name"]:
+        errs.append(f"folder {table_dir!r} is not the contract's name (the table) {doc['name']!r}")
+    return errs
+
+
+def discover(datasets_dir: str | Path, env: str) -> list[DatasetSpec]:
+    """Specs for every active or draft contract under datasets_dir, sorted by domain and table."""
     specs = []
-    for path in sorted(Path(contracts_dir).rglob("*.odcs.yaml")):
+    for path in contract_files(datasets_dir):
         doc = load(path)
         if doc.get("status") in ("deprecated", "retired"):
             continue

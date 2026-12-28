@@ -8,11 +8,11 @@
 #   draft.sh profile LOCAL_FILE FORMAT [key=value ...]
 #       Profile the file offline (DuckDB) and print the profile JSON.
 #   draft.sh write PROFILE.json ANSWERS.json [--force]
-#       Write contracts/<domain>/<source>_<dataset>.odcs.yaml into the datasets repo, checked with
-#       that repo's own rules first (nothing is written if it fails).
+#       Write datasets/<domain>/<source>_<dataset>/contract.odcs.yaml into the datasets repo,
+#       checked with that repo's own rules first (nothing is written if it fails).
 #   draft.sh lint
-#       Run the datasets repo's scripts/check_contracts.py over every contract.
-#   draft.sh pr DOMAIN NAME
+#       Run the datasets repo's scripts/check_contracts.py over every dataset folder.
+#   draft.sh pr DOMAIN TABLE
 #       Branch, commit that contract, push, and open a pull request in the datasets repo.
 #       COMMIT_TRAILER / PR_FOOTER (optional) are appended to the commit message / PR body.
 set -euo pipefail
@@ -71,7 +71,7 @@ cmd_write() {
   out="$("$PY" -c '
 import json, sys
 a = json.load(open(sys.argv[1]))
-print("contracts/%s/%s_%s.odcs.yaml" % (a["domain"], a["source"], a["dataset"]))' "$answers")"
+print("datasets/%s/%s_%s/contract.odcs.yaml" % (a["domain"], a["source"], a["dataset"]))' "$answers")"
   "$PY" "$SKILL_DIR/draft.py" write --profile "$profile" --answers "$answers" \
     --out "$DATASETS_REPO/$out" --rules "$DATASETS_REPO/src" "$@"
 }
@@ -83,14 +83,14 @@ cmd_lint() {
 
 cmd_pr() {
   local domain="${1:-}" name="${2:-}" path branch
-  [ -n "$name" ] || die "usage: draft.sh pr DOMAIN NAME"
+  [ -n "$name" ] || die "usage: draft.sh pr DOMAIN TABLE"
   snake "$domain"; snake "$name"
   # shellcheck source=../../../scripts/lib/auth.sh
   . "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
   auth_init
   auth_ensure github
   datasets_resolve
-  path="contracts/$domain/$name.odcs.yaml"
+  path="datasets/$domain/$name/contract.odcs.yaml"
   [ -f "$DATASETS_REPO/$path" ] || die "$path not found in $DATASETS_REPO (run draft.sh write)"
   branch="contract/$domain-$name"
   git -C "$DATASETS_REPO" fetch -q origin main
@@ -103,7 +103,7 @@ $COMMIT_TRAILER}"
   git -C "$DATASETS_REPO" push -q -u origin "$branch"
   (cd "$DATASETS_REPO" && gh pr create --title "Data contract: $domain/$name" --body "Drafted by the accelerator's \`draft-data-contract\` from a landed file. Status \`draft\`; CI checks it against the published ODCS schema and \`docs/dataset-standard.md\`.
 
-Nothing is deployed by this PR. \`deploy-data-contract\` adds the domain's job and deploys it.${PR_FOOTER:+
+Nothing is deployed by this PR. \`deploy-data-contract\` adds the dataset's \`pipeline.py\` and \`job.yml\` to the same folder and deploys it.${PR_FOOTER:+
 
 $PR_FOOTER}")
 }

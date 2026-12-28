@@ -8,11 +8,12 @@ How datasets get onto the platform. It is binding for the data-layer skills (`se
 
 | Type | Source | Defined by | Status |
 |---|---|---|---|
-| **Standard** | One file feed per dataset, landed in a bucket | An ODCS data contract; no hand-written pipeline code | In scope |
+| **Standard** | One file feed per dataset, landed in a bucket | An ODCS data contract; its `pipeline.py` is the shared entrypoint, never hand-written | In scope |
 | Curated | Built from standard datasets (joins, business logic) | Contract plus transformation code | Later |
 
 A standard dataset is a file load. It is always loaded the same way, by one generic pipeline,
-from what its contract says.
+from what its contract says. The pipeline reads each file with the reader for its format (CSV,
+JSON, Parquet), then applies the same checks and load types to all of them.
 
 ## 2. Where things live
 
@@ -21,7 +22,7 @@ from what its contract says.
 | Landing files | `s3://<catalog bucket>/landing/<source>/<dataset>/`, which is the Unity Catalog external volume `/Volumes/<env>_<domain>/landing/files/<source>/<dataset>/` |
 | Processed files | `/Volumes/<env>_<domain>/landing/files/_archive/<source>/<dataset>/<load date>/` |
 | Rejected files | `/Volumes/<env>_<domain>/landing/files/_rejected/<source>/<dataset>/<load date>/` |
-| Contract | `contracts/<domain>/<source>_<dataset>.odcs.yaml` in the standard-datasets repo |
+| Dataset folder | `datasets/<domain>/<source>_<dataset>/` in the standard-datasets repo: `contract.odcs.yaml`, `pipeline.py`, `job.yml`, `smoke/` |
 | Table | `<env>_<domain>.standard.<source>_<dataset>` |
 
 - **Platform side (infra repo, Terraform).** The catalog `<env>_<domain>` with schemas `landing`
@@ -29,7 +30,8 @@ from what its contract says.
   location sits beside the catalog's managed storage root (`s3://<bucket>/<catalog>/`), not
   inside it, because Unity Catalog does not allow an external volume to overlap managed storage.
   It reuses the catalog's bucket and storage credential.
-- **Data side (standard-datasets repo, Asset Bundle).** Tables, the generic loader and its jobs.
+- **Data side (standard-datasets repo, Asset Bundle).** Tables, the generic loader
+  (`src/standard_ingest/`), and one folder per dataset holding everything about it.
   The repo is found through `scripts/lib/repos.sh` (`DATASETS_REPO_URL` / `DATASETS_REPO_DIR` in
   `.env`; default `<infra repo name>-standard-datasets` next to the accelerator).
 - `<source>` and `<dataset>` are lower snake case (`crm`, `customers`), so the table is
@@ -119,18 +121,24 @@ The standard-datasets repo is a Databricks Asset Bundle with three targets:
 - **No host in the repo.** `databricks.yml` holds no workspace host. CI reads it from the
   `DATABRICKS_HOST` variable (repo level, or per GitHub environment); locally it comes from
   `.env` or a CLI profile.
-- **The loader is one job per domain.** It is a serverless job, triggered when a file lands in
-  the domain's landing volume, that runs the generic loader for every contract of that domain.
-  It loads files one at a time and moves each to `_archive/` or `_rejected/` (section 4). It
-  logs every file to `<env>_<domain>.landing.load_log`. `deploy-data-contract` writes the job
-  definition.
+- **One job per dataset, defined in its folder.** `datasets/<domain>/<table>/job.yml` is a
+  serverless job named `standard_<domain>_<table>_loader`, triggered when a file lands in that
+  dataset's landing folder. It runs the folder's `pipeline.py` with the folder's
+  `contract.odcs.yaml`. A bad file in one feed fails only that feed's run.
+- **`pipeline.py` holds no logic.** It is the same entrypoint in every folder (the repo's
+  `templates/dataset/pipeline.py`, kept identical by CI) and hands the contract to
+  `src/standard_ingest/`. That loads files one at a time, moves each to `_archive/` or
+  `_rejected/` (section 4), and logs every file to `<env>_<domain>.landing.load_log`. A new
+  need becomes a contract option in the framework, so every dataset gets it.
+  `deploy-data-contract` writes both files from the repo's `templates/dataset/`.
 - **A rejected file fails the run, once.** The load task has no retries and serverless
   auto-optimization off: a retry would find the file already moved to `_rejected/` and report
   success. The job definition sets no `pause_status`, so `personal` copies stay paused.
-- **Tested at three levels.** Every PR runs the unit tests: contract rules, the loader's
-  read/cast/check/move logic on a local Spark, and guards on each `resources/*.job.yml` (the
-  settings above). After every `dev` deploy, `scripts/smoke.sh dev` lands the fixtures in
-  `tests/smoke/<domain>/<source>/<dataset>/{loaded,rejected}/` and checks where each ended up.
+- **Tested at three levels.** Every PR runs the unit tests: contract rules, the pipeline's
+  read/cast/check/move logic on a local Spark, and guards on each dataset folder (`pipeline.py`
+  is the shared one; `job.yml` is the template, with the settings above). After every `dev`
+  deploy, `scripts/smoke.sh dev` lands each dataset's `smoke/{loaded,rejected}/` fixtures and
+  checks where each ended up.
 - **The CI identity is least privilege.** It has workspace USER access, set through Terraform
   `user_service_principals`, and data access through the domain's `acl_<env>_<domain>_writer`
   group. It is never a workspace or account admin.

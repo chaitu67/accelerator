@@ -98,7 +98,7 @@ cmd_populate() {
     mkdir -p "$DATASETS_REPO/.github"
     {
       echo "# Reviewers for every change. Add a line per domain as owners appear, e.g."
-      echo "#   /contracts/sales/  @sales-data-owner"
+      echo "#   /datasets/sales/  @sales-data-owner"
       if [ -n "$owner" ]; then echo "*  @$owner"; else echo "# *  @<github-login>   (set this: bootstrap.sh populate --owner LOGIN)"; fi
     } >"$DATASETS_REPO/.github/CODEOWNERS"
     echo "  created  .github/CODEOWNERS${owner:+ (@$owner)}"

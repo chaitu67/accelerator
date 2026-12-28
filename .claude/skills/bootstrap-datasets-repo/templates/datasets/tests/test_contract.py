@@ -9,8 +9,8 @@ import pytest
 from standard_ingest.contract import create_table_sql, discover, load, plan_columns, schema_errors, to_spec, validate
 
 HERE = Path(__file__).resolve().parent
-FIXTURES = HERE / "fixtures" / "contracts"
-FIXTURE = FIXTURES / "sales" / "crm_customers.odcs.yaml"
+FIXTURES = HERE / "fixtures" / "datasets"
+FIXTURE = FIXTURES / "sales" / "crm_customers" / "contract.odcs.yaml"
 
 
 @pytest.fixture
@@ -131,19 +131,49 @@ def test_create_table_sql(doc):
     assert "'contract.version' = '1.0.0'" in sql and "`_loaded_at` TIMESTAMP" in sql
 
 
-def test_discover_skips_retired(tmp_path, doc):
-    (tmp_path / "sales").mkdir()
-    (tmp_path / "sales" / "crm_customers.odcs.yaml").write_text(FIXTURE.read_text())
+def put(root, domain, table, text):
+    folder = root / domain / table
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "contract.odcs.yaml").write_text(text)
+    return folder
+
+
+def test_discover_skips_retired(tmp_path):
+    put(tmp_path, "sales", "crm_customers", FIXTURE.read_text())
     assert [s.name for s in discover(tmp_path, "dev")] == ["crm_customers"]
-    retired = FIXTURE.read_text().replace("status: draft", "status: retired")
-    (tmp_path / "sales" / "crm_customers.odcs.yaml").write_text(retired)
+    put(tmp_path, "sales", "crm_customers", FIXTURE.read_text().replace("status: draft", "status: retired"))
     assert discover(tmp_path, "dev") == []
 
 
-def test_check_contracts_script(tmp_path):
+def check(root):
     script = HERE.parent / "scripts" / "check_contracts.py"
-    assert subprocess.run([sys.executable, str(script), str(FIXTURES)], capture_output=True).returncode == 0
-    (tmp_path / "finance").mkdir()
-    (tmp_path / "finance" / "crm_customers.odcs.yaml").write_text(FIXTURE.read_text())
-    r = subprocess.run([sys.executable, str(script), str(tmp_path)], capture_output=True, text=True)
-    assert r.returncode == 1 and "not the contract's domain" in r.stdout
+    return subprocess.run([sys.executable, str(script), str(root)], capture_output=True, text=True)
+
+
+def test_check_contracts_passes_fixture():
+    r = check(FIXTURES)
+    assert r.returncode == 0, r.stdout
+
+
+@pytest.mark.parametrize(
+    "arrange, expected",
+    [
+        (lambda root: put(root, "finance", "crm_customers", FIXTURE.read_text()), "not the contract's domain"),
+        (lambda root: put(root, "sales", "customers", FIXTURE.read_text()), "not the contract's name (the table)"),
+        (lambda root: (root / "sales" / "crm_orders").mkdir(parents=True), "no contract.odcs.yaml"),
+        (
+            lambda root: (put(root, "sales", "crm_customers", FIXTURE.read_text()) / "job.yml").write_text("{}"),
+            "pipeline.py and job.yml come together",
+        ),
+        (
+            lambda root: (put(root, "sales", "crm_customers", FIXTURE.read_text()).parent / "crm_customers.odcs.yaml")
+            .write_text(FIXTURE.read_text()),
+            "contracts live only at <domain>/<table>/contract.odcs.yaml",
+        ),
+    ],
+    ids=["wrong-domain-folder", "wrong-table-folder", "no-contract", "job-without-pipeline", "stray-contract"],
+)
+def test_check_contracts_layout(tmp_path, arrange, expected):
+    arrange(tmp_path)
+    r = check(tmp_path)
+    assert r.returncode == 1 and expected in r.stdout, r.stdout

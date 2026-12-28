@@ -264,7 +264,7 @@ skills:
     requires: [manage-auth, setup-landing-zone, bootstrap-datasets-repo, manage-catalog-access, draft-data-contract]
     required_by: []
     path: .claude/skills/deploy-data-contract/SKILL.md
-    description: "Deploys a domain's merged ODCS contracts to Databricks as a file-arrival loader job in the standard-datasets bundle, through a pull request whose merge makes CI deploy dev, then proves the first load. Use when a contract is merged and its files should load, or the user asks to deploy, run, or check a domain's loader. Not for writing the contract (use draft-data-contract)."
+    description: "Deploys a merged ODCS contract to Databricks by adding the shared pipeline.py and a file-arrival job.yml to its dataset folder in the standard-datasets repo, through a pull request whose merge makes CI deploy dev, then proves the first load. Use when a contract is merged and its files should load, or the user asks to deploy, run, or check a dataset's loader. Not for writing the contract (use draft-data-contract)."
   - name: audit-repo-security
     layer: governance
     kind: cross-cutting

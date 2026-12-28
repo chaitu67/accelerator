@@ -1,9 +1,9 @@
-"""Load landed files into standard tables, one file at a time, as each contract says.
+"""Load one dataset's landed files into its table, one file at a time, as its contract says.
 
-Runs on Databricks (serverless job). For every contract of a domain, each file waiting in the
-dataset's landing folder is checked against the contract, then either written (full / append /
-merge) and moved to _archive/, or left out of the table and moved to _rejected/ with the reason
-next to it. Every outcome is logged to <catalog>.landing.load_log. See docs/dataset-standard.md.
+Runs on Databricks (serverless job, via standard_ingest.pipeline). Each file waiting in the
+dataset's landing folder is read by its format's reader (standard_ingest.readers) and checked
+against the contract. It is then either written (full / append / merge) and moved to _archive/,
+or left out of the table and moved to _rejected/ with the reason next to it. Every outcome is logged to <catalog>.landing.load_log. See docs/dataset-standard.md.
 """
 from __future__ import annotations
 
@@ -20,10 +20,10 @@ from standard_ingest.contract import (
     RESCUE_COLUMN,
     DatasetSpec,
     create_table_sql,
-    discover,
     plan_columns,
     sql_quote,
 )
+from standard_ingest.readers import read
 
 
 @dataclass
@@ -46,15 +46,6 @@ def pending_files(spec: DatasetSpec) -> list[str]:
         return []
     names = [n for n in os.listdir(root) if not n.startswith((".", "_")) and os.path.isfile(os.path.join(root, n))]
     return sorted((os.path.join(root, n) for n in names), key=os.path.getmtime)
-
-
-def read_raw(spark: SparkSession, spec: DatasetSpec, path: str) -> DataFrame:
-    """Read without the contract schema, so type problems can be detected per column."""
-    opts = dict(spec.file_options)
-    if spec.file_format == "csv":
-        opts.setdefault("header", "true")
-        opts["inferSchema"] = "false"
-    return spark.read.format(spec.file_format).options(**opts).load(path)
 
 
 def conform(spec: DatasetSpec, raw: DataFrame) -> tuple[DataFrame, list[str]]:
@@ -192,7 +183,7 @@ def load_dataset(spark: SparkSession, spec: DatasetSpec, load_date: str | None =
     outcomes = []
     for path in pending_files(spec):
         try:
-            df, extras = conform(spec, read_raw(spark, spec, path))
+            df, extras = conform(spec, read(spark, spec, path))
             rows = check(spec, df)
         except Rejected as e:
             move(spec, path, "rejected", load_date, str(e))
@@ -211,11 +202,4 @@ def load_dataset(spark: SparkSession, spec: DatasetSpec, load_date: str | None =
     return outcomes
 
 
-def run_domain(spark: SparkSession, contracts_dir: str, env: str) -> list[Outcome]:
-    outcomes = []
-    for spec in discover(contracts_dir, env):
-        outcomes += load_dataset(spark, spec)
-    return outcomes
-
-
-__all__ = ["run_domain", "load_dataset", "Outcome", "AUDIT_COLUMNS"]
+__all__ = ["load_dataset", "Outcome", "Rejected", "AUDIT_COLUMNS"]
