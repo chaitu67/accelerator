@@ -82,6 +82,7 @@ Data onboarding on top of the platform.
 |---|---|---|---|
 | [setup-landing-zone](.claude/skills/setup-landing-zone/SKILL.md) | workflow | writes-infra | `create-catalog`, `create-volume`, `open-terraform-pr` |
 | [bootstrap-datasets-repo](.claude/skills/bootstrap-datasets-repo/SKILL.md) | bootstrap | writes-infra | `setup-local-env`, `manage-auth`, `bootstrap-infra-repo`, `setup-landing-zone`, `configure-github-oidc`, `configure-github-repo`, `open-terraform-pr` |
+| [draft-data-contract](.claude/skills/draft-data-contract/SKILL.md) | capability | writes-code | `setup-local-env`, `manage-auth`, `setup-landing-zone`, `bootstrap-datasets-repo` |
 
 ### Governance
 

@@ -1,0 +1,29 @@
+{
+  "domain": "sales",
+  "source": "crm",
+  "dataset": "customers",
+  "description": {
+    "purpose": "Customers exported daily from the CRM.",
+    "usage": "Customer counts, segmentation, and joins to orders.",
+    "limitations": "Fictional sample data. Lifetime value excludes refunds."
+  },
+  "table_description": "One row per CRM customer.",
+  "owner": "example-owner",
+  "steward": "example-steward",
+  "support": {"channel": "github-issues", "url": "https://github.com/example/standard-datasets/issues", "tool": "other"},
+  "load_type": "merge",
+  "primary_key": ["customer_id"],
+  "schema_evolution": "fail",
+  "frequency": {"value": 1, "unit": "d"},
+  "latency": {"value": 4, "unit": "h"},
+  "environments": ["dev"],
+  "columns": {
+    "customer_id": {"description": "CRM customer identifier."},
+    "email": {"description": "Customer email address.", "classification": "confidential"},
+    "full_name": {"description": "Customer full name.", "classification": "confidential"},
+    "country": {"description": "ISO 3166-1 alpha-2 country code."},
+    "signup_date": {"description": "Date the customer signed up."},
+    "lifetime_value": {"description": "Total spend to date, in USD.", "required": false},
+    "is_active": {"description": "Whether the customer account is active."}
+  }
+}

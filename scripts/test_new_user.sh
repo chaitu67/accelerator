@@ -86,6 +86,19 @@ else
   fail "second datasets populate"; cat "$WORK/ds2.log"
 fi
 
+echo "== draft-data-contract: fixture CSV -> contract -> the datasets repo's lint and tests"
+if bash "$SKILLS/draft-data-contract/draft.sh" profile "$SKILLS/draft-data-contract/fixtures/crm_customers.csv" csv >"$WORK/profile.json" 2>"$WORK/draft.log" &&
+  bash "$SKILLS/draft-data-contract/draft.sh" write "$WORK/profile.json" "$SKILLS/draft-data-contract/answers.example.json" >>"$WORK/draft.log" 2>&1 &&
+  bash "$SKILLS/draft-data-contract/draft.sh" lint >>"$WORK/draft.log" 2>&1 &&
+  grep -q "PASS  sales/crm_customers.odcs.yaml" "$WORK/draft.log" &&
+  (cd "$DATASETS" && python3 -m pytest -q -p no:cacheprovider >>"$WORK/draft.log" 2>&1); then
+  pass "contract drafted from the fixture passes the ODCS schema, the standard and the repo's tests"
+else
+  fail "draft-data-contract"; cat "$WORK/draft.log"
+fi
+rm -rf "$DATASETS/contracts/sales"
+find "$DATASETS" -name __pycache__ -type d -prune -exec rm -rf {} +
+
 echo "== template drift against the new repos"
 if python3 "$ROOT/scripts/check_template_drift.py" --live "$REPO" --datasets-live "$DATASETS" >"$WORK/drift.log" 2>&1 &&
   grep -qE ' 0 drift, 0 skipped' "$WORK/drift.log"; then

@@ -2,6 +2,9 @@
 
 Pure Python (no Spark), so CI can test it. The rules are docs/dataset-standard.md:
 mandatory fields (section 3), load settings (customProperties) and load types (section 4).
+Contracts are written in ODCS v3.2.0 (the pinned version, schema/odcs-json-schema-v3.2.0.json);
+schema_errors() checks a contract against that published JSON schema, validate() against the
+standard's own rules.
 """
 from __future__ import annotations
 
@@ -19,6 +22,9 @@ CLASSIFICATIONS = ("public", "internal", "confidential", "restricted")
 STATUSES = ("draft", "active", "deprecated", "retired")
 ROLE_SUFFIXES = ("reader", "writer", "owner")
 SNAKE = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
+ODCS_VERSION = "v3.2.0"
+LOGICAL_TYPES = ("string", "date", "timestamp", "time", "number", "integer", "object", "array", "boolean")
+SCHEMA_FILE = Path(__file__).resolve().parents[2] / "schema" / f"odcs-json-schema-{ODCS_VERSION}.json"
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 # Spark SQL types a column's physicalType may use.
 PHYSICAL_TYPE = re.compile(
@@ -32,7 +38,8 @@ RESCUE_COLUMN = "_rescued_data"
 
 @dataclass(frozen=True)
 class Column:
-    name: str
+    name: str  # the table column
+    source_name: str  # the column in the landed file (customProperties sourceColumn, else name)
     physical_type: str
     required: bool
     primary_key_position: int | None
@@ -85,6 +92,10 @@ class DatasetSpec:
     def column_names(self) -> tuple[str, ...]:
         return tuple(c.name for c in self.columns)
 
+    @property
+    def source_names(self) -> tuple[str, ...]:
+        return tuple(c.source_name for c in self.columns)
+
 
 def conventional_landing_path(domain: str, source: str, dataset: str) -> str:
     return f"/Volumes/{ENV_TOKEN}_{domain}/landing/files/{source}/{dataset}/"
@@ -104,6 +115,29 @@ def custom_properties(node: dict) -> dict:
     for item in node.get("customProperties") or []:
         if isinstance(item, dict) and "property" in item:
             out[item["property"]] = item.get("value")
+    return out
+
+
+def team_members(doc: dict) -> list[dict]:
+    """ODCS v3.1+ team is {name, members: [...]}; v3.0 used a bare list (still accepted)."""
+    team = doc.get("team")
+    if isinstance(team, dict):
+        team = team.get("members")
+    return [m for m in team or [] if isinstance(m, dict)]
+
+
+def schema_errors(doc: dict) -> list[str]:
+    """Errors against the published ODCS JSON schema. Needs the jsonschema package."""
+    import json
+
+    import jsonschema
+
+    schema = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
+    validator = jsonschema.validators.validator_for(schema)(schema)
+    out = []
+    for e in sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path)):
+        where = "/".join(str(p) for p in e.absolute_path) or "(root)"
+        out.append(f"ODCS schema: {where}: {e.message[:300]}")
     return out
 
 
@@ -155,7 +189,9 @@ def validate(doc: dict) -> list[str]:
             need(cname not in seen, f"{where}: duplicate name")
             need(not cname.startswith("_"), f"{where}: leading underscore is reserved for loader columns")
             seen.add(cname)
-            need(p.get("logicalType"), f"{where}: logicalType is required")
+            need(p.get("logicalType") in LOGICAL_TYPES, f"{where}: logicalType must be one of {', '.join(LOGICAL_TYPES)}")
+            src = custom_properties(p).get("sourceColumn")
+            need(src is None or (isinstance(src, str) and src.strip()), f"{where}: customProperties.sourceColumn must be a non-empty string")
             need(PHYSICAL_TYPE.match(str(p.get("physicalType", ""))), f"{where}: physicalType must be a Spark SQL type")
             for b in ("required", "primaryKey", "unique"):
                 need(isinstance(p.get(b), bool), f"{where}: {b} must be true or false")
@@ -183,8 +219,7 @@ def validate(doc: dict) -> list[str]:
             need(s.get("catalog") == f"{env}_{domain}", f"server {s.get('server')}: catalog must be <env>_<domain>")
             need(s.get("schema") == "standard", f"server {s.get('server')}: schema must be standard")
 
-    team = doc.get("team") or []
-    roles_in_team = {m.get("role") for m in team if isinstance(m, dict)}
+    roles_in_team = {m.get("role") for m in team_members(doc)}
     need({"owner", "steward"} <= roles_in_team, "team must include an owner and a steward")
     for r in doc.get("roles") or []:
         role = str(r.get("role", ""))
@@ -221,6 +256,7 @@ def to_spec(doc: dict, env: str) -> DatasetSpec:
     columns = tuple(
         Column(
             name=p["name"],
+            source_name=custom_properties(p).get("sourceColumn") or p["name"],
             physical_type=p["physicalType"],
             required=p["required"],
             primary_key_position=p.get("primaryKeyPosition") if p["primaryKey"] else None,
@@ -267,10 +303,11 @@ class ColumnPlan:
 
 
 def plan_columns(spec: DatasetSpec, file_columns: list[str]) -> ColumnPlan:
+    """Match by each column's source name (the file header)."""
     present = set(file_columns)
-    missing_required = tuple(c.name for c in spec.columns if c.required and c.name not in present)
-    missing_optional = tuple(c.name for c in spec.columns if not c.required and c.name not in present)
-    known = set(spec.column_names)
+    missing_required = tuple(c.source_name for c in spec.columns if c.required and c.source_name not in present)
+    missing_optional = tuple(c.source_name for c in spec.columns if not c.required and c.source_name not in present)
+    known = set(spec.source_names)
     extra = tuple(c for c in file_columns if c not in known)
     reason = None
     if missing_required:

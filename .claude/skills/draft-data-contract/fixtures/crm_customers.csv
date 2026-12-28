@@ -1,0 +1,6 @@
+Customer ID,email,full_name,country,signup_date,lifetime_value,is_active
+C-0001,ada@example.com,Ada Lovelace,GB,2026-01-15,1250.50,true
+C-0002,alan@example.com,Alan Turing,GB,2026-02-03,980.00,true
+C-0003,grace@example.com,Grace Hopper,US,2026-02-20,,false
+C-0004,katherine@example.com,Katherine Johnson,US,2026-03-11,430.25,true
+C-0005,edsger@example.com,Edsger Dijkstra,NL,2026-04-01,77.10,true

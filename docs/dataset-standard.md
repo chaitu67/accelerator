@@ -38,8 +38,9 @@ from what its contract says.
 ## 3. The contract
 
 Each standard dataset has exactly one contract in the [Open Data Contract Standard
-(ODCS)](https://bitol-io.github.io/open-data-contract-standard/) v3 format. The exact v3.x
-version is pinned in `draft-data-contract`'s template. The contract is the only definition of
+(ODCS)](https://bitol-io.github.io/open-data-contract-standard/) v3 format, pinned to **v3.2.0**
+(`ODCS_VERSION` in the datasets repo's `src/standard_ingest/contract.py`; CI checks every contract
+against that version's published JSON schema, kept in the repo's `schema/`). The contract is the only definition of
 the dataset: its table, pipeline, quality checks and grants are all derived from it.
 
 **Mandatory fields** (`draft-data-contract` fills them, lint enforces them):
@@ -57,11 +58,16 @@ the dataset: its table, pipeline, quality checks and grants are all derived from
 | `schema[0].properties[]` | per column: `name`, `logicalType`, `physicalType`, `required`, `primaryKey` (+ `primaryKeyPosition`), `unique`, `classification` (`public` / `internal` / `confidential` / `restricted`; PII is at least `confidential`), `description`, `examples` |
 | `quality[]` | at least: row count > 0; not null on every `required` column; uniqueness on the primary key |
 | `servers[]` | one per environment: `type: databricks`, `environment`, `catalog`, `schema: standard`; `host` optional (the deploy target supplies it, and the repo may be public) |
-| `team` | owner and steward, with GitHub logins |
+| `team` | `{name, members}`; members include an `owner` and a `steward`, by GitHub login |
 | `roles[]` | access as the existing groups `acl_<env>_<domain>_<reader/writer/owner>` |
 | `support` | where consumers ask questions |
 | SLA properties | `frequency` (how often a file is expected) and `latency` (file landed → table updated) |
 | `customProperties` | the load settings below |
+
+A column whose name in the file is not lower snake case keeps a snake-case `name` and records the
+file's header as `customProperties: [{property: sourceColumn, value: "<header>"}]`; the loader
+matches the file by that header. Examples of `confidential` and `restricted` columns are never
+copied from a file.
 
 **Load settings** (`customProperties`, keys are the accelerator's):
 

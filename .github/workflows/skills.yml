@@ -84,7 +84,7 @@ jobs:
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
           terraform_wrapper: false
-      - name: Python packages for the datasets repo's unit tests
-        run: pip install pyyaml pytest
+      - name: Python packages (datasets repo tests, draft-data-contract)
+        run: pip install pyyaml pytest jsonschema duckdb
       - name: New-user bootstrap, offline
         run: bash scripts/test_new_user.sh

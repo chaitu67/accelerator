@@ -3,15 +3,16 @@
 
     python3 scripts/check_contracts.py [contracts_dir]
 
-Checks each contracts/<domain>/<name>.odcs.yaml: the standard's mandatory fields, that the
-folder is its domain and the file name its name, and that no two contracts share an id or name.
+Checks each contracts/<domain>/<name>.odcs.yaml: the published ODCS JSON schema (pinned
+version, schema/), the standard's mandatory fields, that the folder is its domain and the file
+name its name, and that no two contracts share an id or name.
 """
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from standard_ingest.contract import load, validate  # noqa: E402
+from standard_ingest.contract import ODCS_VERSION, load, schema_errors, validate  # noqa: E402
 
 
 def main(argv: list[str]) -> int:
@@ -25,7 +26,9 @@ def main(argv: list[str]) -> int:
         rel = path.relative_to(root)
         try:
             doc = load(path)
-            errs = validate(doc)
+            errs = schema_errors(doc) + validate(doc)
+            if doc.get("apiVersion") != ODCS_VERSION:
+                errs.append(f"apiVersion must be {ODCS_VERSION} (the pinned ODCS version)")
         except Exception as e:  # unreadable YAML
             errs, doc = [f"cannot read: {e}"], {}
         if len(rel.parts) != 2:
