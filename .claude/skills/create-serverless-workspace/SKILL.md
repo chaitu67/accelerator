@@ -58,6 +58,10 @@ Use `AskUserQuestion` for the ones with real tradeoffs.
   Account-admin status alone does not grant workspace access; with an empty list nobody can log
   in until someone assigns access by hand. Default: the user's own account email, confirmed. Each
   email must already be a user in the Databricks account.
+- **CI service principal (`admin_service_principals`)** — application IDs of service principals
+  to get ADMIN, so CI can manage workspace-level resources (catalogs, grants). Default: the
+  environment's CI principal, the `DATABRICKS_CLIENT_ID` repo variable, confirmed. One principal
+  per environment: never list the prod principal on a dev workspace or the reverse.
 - **Databricks account ID** — from the Account Console (top right). Always confirm explicitly,
   even when discoverable: a workspace under the wrong account is a real, costly mistake. Needed
   once; shared with classic workspaces.
@@ -112,7 +116,7 @@ Collect and confirm every input above. Say plainly what the user is getting: one
 workspace and nothing in AWS. Then add an entry to the `serverless_workspaces` map in
 `databricks/infrastructure/serverless_workspaces.auto.tfvars` (create the file if missing, with a
 header comment like the other `*.auto.tfvars` files). Fields: `workspace_name`, `aws_region`,
-`pricing_tier`, `admin_emails`. The file is committed: none of this is secret, and it all appears
+`pricing_tier`, `admin_emails`, `admin_service_principals`. The file is committed: none of this is secret, and it all appears
 in every plan.
 
 First time only, write `databricks_account_id` into `databricks/infrastructure/account.auto.tfvars`
