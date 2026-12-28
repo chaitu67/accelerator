@@ -11,8 +11,12 @@ Skills scaffold Terraform from `.claude/skills/<skill>/templates/`:
   templates/seed/<path>                 written once when the infra repo is bootstrapped, then
                                         owned by that repo (e.g. a registry it extends): never
                                         checked here
-Shared standards kept in this repo and copied verbatim into the infra repo (SHARED below) are
-checked too.
+  templates/datasets/<path>             a whole file of the standard-datasets repo, written to
+                                        <datasets repo>/<path>
+Shared standards kept in this repo and copied verbatim into the infra repo (SHARED below), or
+into the standard-datasets repo (DATASETS_SHARED), are checked too. The datasets repo is checked
+only when a checkout of it is found (--datasets-live, else DATASETS_REPO_DIR, else
+<infra repo name>-standard-datasets next to the accelerator).
 
 In Terraform and shell files, comments and `description` strings are ignored: an instance repo
 may word them for its own account. Other files (Markdown, YAML) are compared line by line,
@@ -32,6 +36,10 @@ REPO = Path(__file__).resolve().parent.parent
 SKILLS = REPO / ".claude/skills"
 # (accelerator path, infra repo path): standards that live here and are copied into the infra repo.
 SHARED = [("docs/naming-conventions.md", "docs/naming-conventions.md")]
+DATASETS_SHARED = [
+    ("docs/dataset-standard.md", "docs/dataset-standard.md"),
+    ("docs/naming-conventions.md", "docs/naming-conventions.md"),
+]
 CODE_SUFFIXES = (".tf", ".sh", ".tfvars", ".hcl")
 DESC_RE = re.compile(r'^(\s*description\s*=\s*)"(?:[^"\\]|\\.)*"\s*$')
 
@@ -78,6 +86,27 @@ def targets(skill_dir, live):
             yield (f, name), f"infrastructure/{file_stem}.tf :: {kind} {name}", block(text, name)
 
 
+def datasets_targets(skill_dir, live):
+    tpl = skill_dir / "templates" / "datasets"
+    for f in sorted(tpl.rglob("*")) if tpl.is_dir() else []:
+        if f.is_file() and "__pycache__" not in f.parts:
+            rel = f.relative_to(tpl).as_posix()
+            t = live / rel
+            yield f, rel, (t.read_text(encoding="utf-8") if t.is_file() else None)
+
+
+def default_datasets_live(infra_live):
+    """Same order as scripts/lib/repos.sh datasets_resolve, minus .env."""
+    import os
+    d = os.environ.get("DATASETS_REPO_DIR")
+    if d:
+        return Path(d) if os.path.isabs(d) else REPO.parent / d
+    url = os.environ.get("DATASETS_REPO_URL")
+    if url:
+        return REPO.parent / url.rstrip("/").split("/")[-1].split(":")[-1].removesuffix(".git")
+    return REPO.parent / f"{Path(infra_live).resolve().name}-standard-datasets"
+
+
 def default_live():
     """Same order as scripts/lib/infra.sh, minus .env (pass --live or export INFRA_REPO_DIR)."""
     import os
@@ -98,6 +127,7 @@ def default_live():
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--live", default=str(default_live()), help="path to the live infrastructure repo (default: INFRA_REPO_DIR, else repos.txt, else ../databricks)")
+    ap.add_argument("--datasets-live", help="path to the standard-datasets repo (default: DATASETS_REPO_DIR, else <infra name>-standard-datasets); 'none' skips it")
     ap.add_argument("--diff", action="store_true", help="print normalized diffs for drifted files")
     args = ap.parse_args(argv)
     live = Path(args.live).resolve()
@@ -109,6 +139,16 @@ def main(argv):
     groups.append(("(shared)", (
         (REPO / src, dst, (live / dst).read_text(encoding="utf-8") if (live / dst).is_file() else None)
         for src, dst in SHARED)))
+    ds = None if args.datasets_live == "none" else Path(args.datasets_live or default_datasets_live(live)).resolve()
+    if ds and (ds / "databricks.yml").is_file():
+        print(f"(datasets repo: {ds})")
+        groups += [(f"{d.name}", datasets_targets(d, ds)) for d in sorted(SKILLS.iterdir()) if (d / "templates" / "datasets").is_dir()]
+        groups.append(("(shared, datasets)", (
+            (REPO / src, dst, (ds / dst).read_text(encoding="utf-8") if (ds / dst).is_file() else None)
+            for src, dst in DATASETS_SHARED)))
+    elif args.datasets_live not in (None, "none"):
+        print(f"error: {ds}/databricks.yml not found", file=sys.stderr)
+        return 2
     for owner, items in groups:
         for tpl, where, live_text in items:
             label = f"{owner:24} {where}"

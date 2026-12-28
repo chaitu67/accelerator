@@ -30,3 +30,9 @@ variable "admin_service_principals" {
   type        = list(string)
   default     = []
 }
+
+variable "user_service_principals" {
+  description = "Application IDs (client IDs -- not secrets) of account service principals to assign USER (not admin) on this workspace, e.g. the standard-datasets repo's CI service principal that deploys bundles. Data access comes from Unity Catalog grants, not from this assignment."
+  type        = list(string)
+  default     = []
+}

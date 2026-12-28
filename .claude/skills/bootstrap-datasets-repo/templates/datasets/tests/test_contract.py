@@ -1,0 +1,121 @@
+"""Unit tests for the contract rules (no Spark needed)."""
+import copy
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from standard_ingest.contract import create_table_sql, discover, load, plan_columns, to_spec, validate
+
+HERE = Path(__file__).resolve().parent
+FIXTURES = HERE / "fixtures" / "contracts"
+FIXTURE = FIXTURES / "sales" / "crm_customers.odcs.yaml"
+
+
+@pytest.fixture
+def doc():
+    return load(FIXTURE)
+
+
+def set_cp(d, prop, value):
+    for item in d["customProperties"]:
+        if item["property"] == prop:
+            item["value"] = value
+            return d
+    d["customProperties"].append({"property": prop, "value": value})
+    return d
+
+
+def test_fixture_is_valid(doc):
+    assert validate(doc) == []
+
+
+def test_spec_derives_names_and_paths(doc):
+    s = to_spec(doc, "dev")
+    assert s.table == "dev_sales.standard.crm_customers"
+    assert s.landing_path == "/Volumes/dev_sales/landing/files/crm/customers/"
+    assert s.outcome_dir("archive", "2026-12-28") == "/Volumes/dev_sales/landing/files/_archive/crm/customers/2026-12-28/"
+    assert s.primary_key == ("customer_id",)
+    assert s.load_type == "merge" and s.file_options["header"] == "true"
+    assert to_spec(doc, "prod").table == "prod_sales.standard.crm_customers"
+
+
+@pytest.mark.parametrize(
+    "mutate, expected",
+    [
+        (lambda d: d.pop("id"), "id must be a UUID"),
+        (lambda d: d.update(name="customers"), "name must be <source>_<dataset>"),
+        (lambda d: d.update(version="1.0"), "version must be semantic"),
+        (lambda d: d["description"].pop("limitations"), "description.limitations"),
+        (lambda d: d["schema"][0].update(physicalName="crm_customers"), "physicalName"),
+        (lambda d: d["schema"][0]["properties"][1].update(classification="secret"), "classification"),
+        (lambda d: d["schema"][0]["properties"][1].update(physicalType="varchar"), "physicalType"),
+        (lambda d: d["schema"][0]["properties"][0].update(required=False), "primary key column must be required"),
+        (lambda d: d["servers"][0].update(catalog="sales"), "catalog must be <env>_<domain>"),
+        (lambda d: d.update(team=[{"username": "x", "role": "owner"}]), "owner and a steward"),
+        (lambda d: d["roles"].append({"role": "sales_readers"}), "acl_<env>_sales_"),
+        (lambda d: d.update(slaProperties=[]), "frequency and latency"),
+        (lambda d: set_cp(d, "loadType", "upsert"), "loadType"),
+        (lambda d: set_cp(d, "fileFormat", "xlsx"), "fileFormat"),
+        (lambda d: set_cp(d, "landingPath", "/Volumes/dev_sales/landing/files/crm/customers/"), "landingPath"),
+    ],
+)
+def test_rule_violations_are_reported(doc, mutate, expected):
+    d = copy.deepcopy(doc)
+    mutate(d)
+    errs = validate(d)
+    assert any(expected in e for e in errs), errs
+
+
+def test_merge_needs_a_primary_key(doc):
+    d = copy.deepcopy(doc)
+    for p in d["schema"][0]["properties"]:
+        p["primaryKey"] = False
+        p.pop("primaryKeyPosition", None)
+    assert any("merge needs primaryKey" in e for e in validate(d))
+    set_cp(d, "loadType", "append")
+    assert validate(d) == []
+
+
+def test_invalid_contract_cannot_become_a_spec(doc):
+    doc["kind"] = "Other"
+    with pytest.raises(ValueError, match="kind must be DataContract"):
+        to_spec(doc, "dev")
+
+
+def test_column_plan(doc):
+    s = to_spec(doc, "dev")
+    ok = plan_columns(s, ["customer_id", "email", "signup_date"])
+    assert ok.reject_reason is None and ok.missing_optional == ("lifetime_value",)
+    assert "missing required columns: email" in plan_columns(s, ["customer_id"]).reject_reason
+    extra = plan_columns(s, ["customer_id", "email", "phone"])
+    assert extra.extra == ("phone",) and "schemaEvolution: fail" in extra.reject_reason
+    tolerant = to_spec(set_cp(copy.deepcopy(doc), "schemaEvolution", "rescue"), "dev")
+    assert plan_columns(tolerant, ["customer_id", "email", "phone"]).reject_reason is None
+
+
+def test_create_table_sql(doc):
+    sql = create_table_sql(to_spec(doc, "dev"))
+    assert sql.startswith("CREATE TABLE IF NOT EXISTS dev_sales.standard.crm_customers")
+    assert "`customer_id` string NOT NULL COMMENT 'CRM customer identifier.'" in sql
+    assert "`lifetime_value` decimal(12,2) COMMENT" in sql
+    assert "'contract.version' = '1.0.0'" in sql and "`_loaded_at` TIMESTAMP" in sql
+
+
+def test_discover_skips_retired(tmp_path, doc):
+    (tmp_path / "sales").mkdir()
+    (tmp_path / "sales" / "crm_customers.odcs.yaml").write_text(FIXTURE.read_text())
+    assert [s.name for s in discover(tmp_path, "dev")] == ["crm_customers"]
+    retired = FIXTURE.read_text().replace("status: draft", "status: retired")
+    (tmp_path / "sales" / "crm_customers.odcs.yaml").write_text(retired)
+    assert discover(tmp_path, "dev") == []
+
+
+def test_check_contracts_script(tmp_path):
+    script = HERE.parent / "scripts" / "check_contracts.py"
+    assert subprocess.run([sys.executable, str(script), str(FIXTURES)], capture_output=True).returncode == 0
+    (tmp_path / "finance").mkdir()
+    (tmp_path / "finance" / "crm_customers.odcs.yaml").write_text(FIXTURE.read_text())
+    r = subprocess.run([sys.executable, str(script), str(tmp_path)], capture_output=True, text=True)
+    assert r.returncode == 1 and "not the contract's domain" in r.stdout

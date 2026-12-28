@@ -6,8 +6,9 @@
 #
 # Checks: populate builds a Terraform project that validates; a second populate writes nothing;
 # the CI scaffolds run; every accelerator template matches the new repo (0 drift, 0 skipped);
-# a pattern 01 unit scaffolds and validates. Needs git, python3 and terraform (provider downloads
-# need network access to the Terraform registry).
+# a pattern 01 unit scaffolds and validates; bootstrap-datasets-repo populates a datasets repo whose
+# unit tests pass and which matches its templates. Needs git, python3 (with pyyaml and pytest for
+# the datasets tests) and terraform (provider downloads need network access to the registry).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,7 +27,9 @@ git -C "$REPO" init -q
 export INFRA_REPO_DIR="$REPO"
 export ACCELERATOR_ENV_FILE="$WORK/no-such.env"
 export DATABRICKS_ACCOUNT_ID="00000000-0000-0000-0000-000000000000"
-unset INFRA_REPO_URL
+unset INFRA_REPO_URL DATASETS_REPO_URL
+DATASETS="$WORK/acme-data-platform-standard-datasets"
+export DATASETS_REPO_DIR="$DATASETS"
 
 echo "== populate (first run)"
 if bash "$SKILLS/bootstrap-infra-repo/bootstrap.sh" populate >"$WORK/populate1.log" 2>&1 &&
@@ -67,8 +70,24 @@ for f in README.md docs/naming-conventions.md docs/organization/patterns.md \
 done
 if [ -z "$missing" ]; then pass "framework files present"; else fail "missing:$missing"; fi
 
-echo "== template drift against the new repo"
-if python3 "$ROOT/scripts/check_template_drift.py" --live "$REPO" >"$WORK/drift.log" 2>&1 &&
+echo "== datasets repo (bootstrap-datasets-repo populate)"
+mkdir -p "$DATASETS"
+git -C "$DATASETS" init -q
+if bash "$SKILLS/bootstrap-datasets-repo/bootstrap.sh" populate --owner acme-data-team >"$WORK/ds1.log" 2>&1 &&
+  grep -qE '[0-9]+ passed' "$WORK/ds1.log"; then
+  pass "datasets repo populated, unit tests $(grep -oE '[0-9]+ passed' "$WORK/ds1.log")"
+else
+  fail "datasets populate"; cat "$WORK/ds1.log"
+fi
+if bash "$SKILLS/bootstrap-datasets-repo/bootstrap.sh" populate --no-test >"$WORK/ds2.log" 2>&1 &&
+  ! grep -qE '^ +created ' "$WORK/ds2.log"; then
+  pass "second datasets populate writes nothing"
+else
+  fail "second datasets populate"; cat "$WORK/ds2.log"
+fi
+
+echo "== template drift against the new repos"
+if python3 "$ROOT/scripts/check_template_drift.py" --live "$REPO" --datasets-live "$DATASETS" >"$WORK/drift.log" 2>&1 &&
   grep -qE ' 0 drift, 0 skipped' "$WORK/drift.log"; then
   pass "$(tail -1 "$WORK/drift.log" | sed 's/ (live:.*//')"
 else

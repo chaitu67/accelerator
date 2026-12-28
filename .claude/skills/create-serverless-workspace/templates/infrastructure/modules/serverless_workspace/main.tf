@@ -54,3 +54,17 @@ resource "databricks_mws_permission_assignment" "admin_service_principals" {
   principal_id = data.databricks_service_principal.admins[each.key].id
   permissions  = ["ADMIN"]
 }
+
+data "databricks_service_principal" "users" {
+  for_each       = toset(var.user_service_principals)
+  provider       = databricks.mws
+  application_id = each.value
+}
+
+resource "databricks_mws_permission_assignment" "user_service_principals" {
+  for_each     = toset(var.user_service_principals)
+  provider     = databricks.mws
+  workspace_id = databricks_mws_workspaces.this.workspace_id
+  principal_id = data.databricks_service_principal.users[each.key].id
+  permissions  = ["USER"]
+}

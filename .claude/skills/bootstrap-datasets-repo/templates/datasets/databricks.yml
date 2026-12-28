@@ -1,0 +1,46 @@
+# Databricks Asset Bundle for the standard datasets (docs/dataset-standard.md).
+# Scaffolded and kept in sync by the accelerator (bootstrap-datasets-repo).
+#
+# Targets:
+#   personal  local experiments: mode development prefixes every resource with your name and
+#             pauses its triggers, so a personal copy never races the shared job for files.
+#   dev, prod the shared copies. Deployed only by CI, as the CI service principal: root_path is
+#             that principal's home folder and its jobs run as it. A person cannot write there,
+#             so a local `-t dev` fails by design.
+# No host is written here (the repo may be public): it comes from DATABRICKS_HOST in CI, or the
+# accelerator's .env / a CLI profile locally.
+bundle:
+  name: standard-datasets
+
+include:
+  - resources/*.yml
+
+variables:
+  env:
+    description: Environment prefix of the target's catalogs (<env>_<domain>).
+  deployer:
+    description: Application ID of the CI service principal that deploys and runs the shared targets (CI sets BUNDLE_VAR_deployer).
+    default: ""
+
+targets:
+  personal:
+    default: true
+    mode: development
+    variables:
+      env: dev
+  dev:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${var.deployer}/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: ${var.deployer}
+    variables:
+      env: dev
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${var.deployer}/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: ${var.deployer}
+    variables:
+      env: prod

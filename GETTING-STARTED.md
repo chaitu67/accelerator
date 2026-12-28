@@ -70,6 +70,7 @@ and opens a pull request, you review the plan, you merge and approve the apply.
 | Groups and catalog grants | **manage-catalog-access** |
 | Volumes | **create-volume** |
 | A whole organization (business units, environments, lines of business) | **discover-org-structure**, then **map-org-pattern**, **plan-org-deployment**, **deploy-organization** |
+| Standard datasets (file loads defined by data contracts) | **setup-landing-zone** for a domain, then **bootstrap-datasets-repo** once; see [`docs/dataset-standard.md`](docs/dataset-standard.md) |
 
 Names follow [`docs/naming-conventions.md`](docs/naming-conventions.md). Worked organization
 examples, all fictional, are in [`docs/examples/`](docs/examples/).

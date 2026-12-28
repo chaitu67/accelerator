@@ -30,7 +30,7 @@ skills:
     kind: bootstrap
     risk: writes-code
     requires: []
-    required_by: [bootstrap-infra-repo, manage-auth]
+    required_by: [bootstrap-datasets-repo, bootstrap-infra-repo, manage-auth]
     path: .claude/skills/setup-local-env/SKILL.md
     description: "Sets up or refreshes the accelerator project's local dev environment, a project-scoped Python venv plus the Terraform, AWS, Databricks, and GitHub command-line tools. Use when the user asks to set up, install, or refresh the local environment or toolchain, or before running Python/terraform/aws/databricks/gh commands in this project. Not for cloning sibling repos (use clone-sibling-repos)."
   - name: configure-github-oidc
@@ -38,7 +38,7 @@ skills:
     kind: bootstrap
     risk: writes-infra
     requires: [check-prerequisites, check-cicd-prerequisites]
-    required_by: [create-cicd-workflows]
+    required_by: [bootstrap-datasets-repo, create-cicd-workflows]
     path: .claude/skills/configure-github-oidc/SKILL.md
     description: "Sets up keyless GitHub Actions authentication to AWS and Databricks for the infra repo, trusted only by that repo, and records the non-secret CI settings as repo variables. Use when the CI/CD audit reports the OIDC provider, role, or repo variables/secrets missing, or the user asks to set up AWS or Databricks auth for CI/CD. Not for shared Terraform state (use setup-remote-backend)."
   - name: manage-auth
@@ -46,7 +46,7 @@ skills:
     kind: bootstrap
     risk: writes-code
     requires: [setup-local-env]
-    required_by: [bootstrap-infra-repo, configure-github-repo]
+    required_by: [bootstrap-datasets-repo, bootstrap-infra-repo, configure-github-repo]
     path: .claude/skills/manage-auth/SKILL.md
     description: "Authenticates every local tool (AWS, Databricks, GitHub, and providers added later) from one gitignored accelerator/.env, preferring browser SSO over keys. Use when credentials are missing or invalid, the user asks to log in, switch workspace or profile, fill .env, or add an integration's credentials. Not for CI auth (use configure-github-oidc)."
   - name: open-terraform-pr
@@ -54,7 +54,7 @@ skills:
     kind: cross-cutting
     risk: writes-code
     requires: [check-cicd-prerequisites]
-    required_by: [setup-landing-zone]
+    required_by: [bootstrap-datasets-repo, setup-landing-zone]
     path: .claude/skills/open-terraform-pr/SKILL.md
     description: "Commits pending changes in the infra repo to a branch, pushes it, and opens a pull request against main so the CI plan runs and the change is reviewed instead of pushed straight to main. Use when local Terraform or other infra repo changes are ready to submit, or the user asks to commit, push, or open a PR for them. Not for scaffolding the pipeline itself (use create-cicd-workflows)."
   - name: scaffold-infrastructure
@@ -78,7 +78,7 @@ skills:
     kind: bootstrap
     risk: writes-infra
     requires: [setup-local-env, manage-auth]
-    required_by: []
+    required_by: [bootstrap-datasets-repo]
     path: .claude/skills/bootstrap-infra-repo/SKILL.md
     description: "Creates a new user's own infra repo on GitHub, records it in accelerator/.env, clones it, and fills it with the Terraform project and framework files so every later skill works against it. Use when a new user has no infra repo yet, or asks to create or bootstrap their infrastructure repo. Not for an infra repo that already exists (use clone-sibling-repos or scaffold-infrastructure)."
   - name: configure-github-repo
@@ -86,7 +86,7 @@ skills:
     kind: bootstrap
     risk: writes-infra
     requires: [manage-auth]
-    required_by: []
+    required_by: [bootstrap-datasets-repo]
     path: .claude/skills/configure-github-repo/SKILL.md
     description: "Sets the infra repo's GitHub guard rails: a production environment with a required reviewer in front of apply, branch protection on main, and branch cleanup after merge. Use when the CI/CD audit reports the production environment or branch protection missing, or the user asks to protect main or add the apply approval gate. Not for CI credentials (use configure-github-oidc)."
   - name: create-cicd-workflows
@@ -238,9 +238,17 @@ skills:
     kind: workflow
     risk: writes-infra
     requires: [create-catalog, create-volume, open-terraform-pr]
-    required_by: []
+    required_by: [bootstrap-datasets-repo]
     path: .claude/skills/setup-landing-zone/SKILL.md
     description: "Sets up a domain's landing zone for standard datasets: the <env>_<domain> catalog with landing and standard schemas plus the landing.files volume where source files arrive, in two PRs. Use when the user wants files to land somewhere for a new domain, or before onboarding the first standard dataset of a domain. Not for one-off catalogs or volumes (use create-catalog or create-volume)."
+  - name: bootstrap-datasets-repo
+    layer: data
+    kind: bootstrap
+    risk: writes-infra
+    requires: [setup-local-env, manage-auth, bootstrap-infra-repo, setup-landing-zone, configure-github-oidc, configure-github-repo, open-terraform-pr]
+    required_by: []
+    path: .claude/skills/bootstrap-datasets-repo/SKILL.md
+    description: "Creates the standard-datasets repo with its Asset Bundle, generic contract-driven loader, tests and CI, and gives its CI a least-privilege Databricks identity. Use when a user wants to start onboarding standard datasets and has no standard-datasets repo yet, or asks to create or bootstrap it. Not for writing contracts (use draft-data-contract) or the infra repo (use bootstrap-infra-repo)."
   - name: audit-repo-security
     layer: governance
     kind: cross-cutting

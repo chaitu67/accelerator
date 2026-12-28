@@ -6,7 +6,7 @@
 # GitHub's own OIDC token is exchanged for a Databricks token at run time.
 #
 # Usage: setup-databricks-federation.sh <owner/repo> [workspace-host|-] [environment] [account-profile]
-#          [--grant-account-admin] [--assign-workspace]
+#          [--grant-account-admin] [--assign-workspace] [--purpose NAME]
 # The workspace host is optional: before the first workspace exists, CI only needs the
 # account-level pieces. --grant-account-admin gives the CI service principal the account_admin
 # role (needed to create workspaces and other account resources); run it only after the user
@@ -27,14 +27,21 @@ auth_init
 
 GRANT_ACCOUNT_ADMIN=0
 ASSIGN_WORKSPACE=0
+# The service principal is github-actions-<repo>-<purpose>: "terraform" for the infra repo,
+# e.g. "bundle" for the standard-datasets repo. Run it once per environment the repo deploys
+# from; the service principal and the pull_request policies are reused.
+PURPOSE=terraform
 POSITIONAL=()
-for arg in "$@"; do
-  case "$arg" in
+while [ $# -gt 0 ]; do
+  case "$1" in
     --grant-account-admin) GRANT_ACCOUNT_ADMIN=1 ;;
     --assign-workspace) ASSIGN_WORKSPACE=1 ;;
-    *) POSITIONAL+=("$arg") ;;
+    --purpose) PURPOSE="${2:?--purpose needs a value}"; shift ;;
+    *) POSITIONAL+=("$1") ;;
   esac
+  shift
 done
+[[ "$PURPOSE" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "--purpose must be lower case (letters, digits, -)" >&2; exit 2; }
 set -- "${POSITIONAL[@]+"${POSITIONAL[@]}"}"
 
 REPO_SLUG="${1:-}"
@@ -46,7 +53,7 @@ ENVIRONMENT_NAME="${3:-production}"
 ACCOUNT_PROFILE="${4:-${DATABRICKS_ACCOUNT_PROFILE:-ACCOUNT}}"
 
 if [ -z "$REPO_SLUG" ]; then
-  echo "Usage: setup-databricks-federation.sh <owner/repo> [workspace-host|-] [environment-name] [account-profile] [--grant-account-admin] [--assign-workspace]" >&2
+  echo "Usage: setup-databricks-federation.sh <owner/repo> [workspace-host|-] [environment-name] [account-profile] [--grant-account-admin] [--assign-workspace] [--purpose NAME]" >&2
   exit 1
 fi
 
@@ -57,7 +64,7 @@ fi
 
 GH_ORG="${REPO_SLUG%%/*}"
 REPO_NAME="${REPO_SLUG##*/}"
-SP_DISPLAY_NAME="github-actions-${REPO_NAME}-terraform"
+SP_DISPLAY_NAME="github-actions-${REPO_NAME}-${PURPOSE}"
 ISSUER="https://token.actions.githubusercontent.com"
 
 # GitHub's actual `sub` claim embeds immutable owner/repo IDs by default --

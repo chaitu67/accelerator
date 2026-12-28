@@ -7,7 +7,11 @@
 #     path-filtered, so it cannot be a required check)
 #   - delete head branches after merge
 #
-#   configure.sh [owner/repo] [--reviewer LOGIN] [--approvals N] [--environment NAME] [--check]
+#   configure.sh [owner/repo] [--reviewer LOGIN] [--approvals N] [--environment NAME]
+#                [--required-check NAME]... [--check]
+#
+# --required-check adds a status check main requires (repeatable), e.g. "validate" for the
+# standard-datasets repo; "scan" is still added when the security-scan workflow exists.
 #
 # owner/repo defaults to the infra repo's origin. --check only reports the current settings.
 set -euo pipefail
@@ -22,13 +26,15 @@ ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
 auth_init
 
 SLUG="" REVIEWER="" APPROVALS=1 ENV_NAME=production CHECK_ONLY=0
+EXTRA_CHECKS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --reviewer) REVIEWER="${2:?}"; shift 2 ;;
     --approvals) APPROVALS="${2:?}"; shift 2 ;;
     --environment) ENV_NAME="${2:?}"; shift 2 ;;
+    --required-check) EXTRA_CHECKS+=("${2:?}"); shift 2 ;;
     --check) CHECK_ONLY=1; shift ;;
-    -h | --help) sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) SLUG="$1"; shift ;;
   esac
 done
@@ -83,10 +89,11 @@ gh api -X PUT "repos/$SLUG/environments/$ENV_NAME" --input - >/dev/null <<EOF ||
 EOF
 echo "  set."
 
-CHECKS='[]'
+CHECK_NAMES=("${EXTRA_CHECKS[@]+"${EXTRA_CHECKS[@]}"}")
 if gh api "repos/$SLUG/contents/.github/workflows/security-scan.yml" >/dev/null 2>&1; then
-  CHECKS='["scan"]'
+  CHECK_NAMES+=("scan")
 fi
+CHECKS="$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "${CHECK_NAMES[@]+"${CHECK_NAMES[@]}"}")"
 echo "== branch protection on main (approvals: $APPROVALS, required checks: $CHECKS)"
 gh api -X PUT "repos/$SLUG/branches/main/protection" --input - >/dev/null <<EOF || { fail_hint; exit 1; }
 {

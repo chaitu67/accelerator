@@ -62,6 +62,9 @@ Use `AskUserQuestion` for the ones with real tradeoffs.
   to get ADMIN, so CI can manage workspace-level resources (catalogs, grants). Default: the
   environment's CI principal, the `DATABRICKS_CLIENT_ID` repo variable, confirmed. One principal
   per environment: never list the prod principal on a dev workspace or the reverse.
+- **Deploying service principals (`user_service_principals`)** — application IDs that get USER,
+  not ADMIN, e.g. the standard-datasets repo's CI identity (`bootstrap-datasets-repo`). Default:
+  empty. Their data access comes from Unity Catalog grants, not from this assignment.
 - **Databricks account ID** — from the Account Console (top right). Always confirm explicitly,
   even when discoverable: a workspace under the wrong account is a real, costly mistake. Needed
   once; shared with classic workspaces.
@@ -117,7 +120,7 @@ Collect and confirm every input above. Say plainly what the user is getting: one
 workspace and nothing in AWS. Then add an entry to the `serverless_workspaces` map in
 `<infra-repo>/infrastructure/serverless_workspaces.auto.tfvars` (create the file if missing, with a
 header comment like the other `*.auto.tfvars` files). Fields: `workspace_name`, `aws_region`,
-`pricing_tier`, `admin_emails`, `admin_service_principals`. The file is committed: none of this is secret, and it all appears
+`pricing_tier`, `admin_emails`, `admin_service_principals`, `user_service_principals`. The file is committed: none of this is secret, and it all appears
 in every plan.
 
 First time only, write `databricks_account_id` into `<infra-repo>/infrastructure/account.auto.tfvars`
