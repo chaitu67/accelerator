@@ -241,7 +241,7 @@ genuinely new kind of input (e.g. customer-managed VPC) is a module change (vari
 - Apply only from a reviewed plan (`deploy.sh apply` hard-refuses without a saved `tfplan`; `terraform-apply.yml` runs only after
   `terraform-plan.yml`'s PR comment is reviewed and merged).
 - Confirm the Databricks account ID, workspace naming, and active AWS identity with the user.
-- Follow `<infra-repo>/docs/naming-conventions.md` for names.
+- Follow `docs/naming-conventions.md` for names.
 - Keep one resource type per PR; use generic example names (`sales`, `finance`, `analytics`).
 - Add a workspace as a committed `workspaces.auto.tfvars` entry only.
 - When refactoring an existing, already-applied single-workspace `workspace.tf` into this module,
@@ -298,4 +298,4 @@ genuinely new kind of input (e.g. customer-managed VPC) is a module change (vari
   the live repo.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (auth check, bucket check, saved plan) and `apply` (reviewed plan only).
 - [`docs/known-issues/iam-propagation.md`](../../../docs/known-issues/iam-propagation.md) — read: the shared IAM propagation gotcha.
-- `<infra-repo>/docs/naming-conventions.md` — read: naming rules (sibling repo).
+- `docs/naming-conventions.md` — read: naming rules (sibling repo).

@@ -6,9 +6,17 @@ Skills scaffold Terraform from `.claude/skills/<skill>/templates/`:
   templates/append/<file>.<name>.tf     `variable`/`output` blocks appended to
                                         <repo>/infrastructure/<file>.tf; each block is
                                         compared with the live block of the same name
+  templates/repo/<path>                 a whole file outside infrastructure/, written to
+                                        <repo>/<path> (docs the infra repo keeps in sync)
+  templates/seed/<path>                 written once when the infra repo is bootstrapped, then
+                                        owned by that repo (e.g. a registry it extends): never
+                                        checked here
+Shared standards kept in this repo and copied verbatim into the infra repo (SHARED below) are
+checked too.
 
-Comments and `description` strings are ignored: an instance repo may word them for its own
-account. Any other difference is drift. A template whose target does not exist in the live repo
+In Terraform and shell files, comments and `description` strings are ignored: an instance repo
+may word them for its own account. Other files (Markdown, YAML) are compared line by line,
+ignoring only blank lines and trailing spaces. Any other difference is drift. A template whose target does not exist in the live repo
 is reported as SKIP (that skill has not been used there), not drift.
 
   python3 scripts/check_template_drift.py                              # default: the infra repo
@@ -22,11 +30,17 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SKILLS = REPO / ".claude/skills"
+# (accelerator path, infra repo path): standards that live here and are copied into the infra repo.
+SHARED = [("docs/naming-conventions.md", "docs/naming-conventions.md")]
+CODE_SUFFIXES = (".tf", ".sh", ".tfvars", ".hcl")
 DESC_RE = re.compile(r'^(\s*description\s*=\s*)"(?:[^"\\]|\\.)*"\s*$')
 
 
-def normalize(text):
-    """Drop comments, blank lines and description values; collapse runs of whitespace."""
+def normalize(text, code=True):
+    """Code: drop comments, blank lines and description values; collapse runs of whitespace.
+    Other text: drop blank lines and trailing spaces only."""
+    if not code:
+        return [l.rstrip() for l in text.splitlines() if l.strip()]
     out = []
     for line in text.splitlines():
         stripped = line.strip()
@@ -50,6 +64,11 @@ def targets(skill_dir, live):
             rel = f.relative_to(tpl / "infrastructure")
             t = live / "infrastructure" / rel
             yield f, f"infrastructure/{rel.as_posix()}", (t.read_text(encoding="utf-8") if t.is_file() else None)
+    for f in sorted((tpl / "repo").rglob("*")) if (tpl / "repo").is_dir() else []:
+        if f.is_file():
+            rel = f.relative_to(tpl / "repo").as_posix()
+            t = live / rel
+            yield f, rel, (t.read_text(encoding="utf-8") if t.is_file() else None)
     for f in sorted((tpl / "append").glob("*.tf")) if (tpl / "append").is_dir() else []:
         file_stem = f.stem.split(".", 1)[0]
         t = live / "infrastructure" / f"{file_stem}.tf"
@@ -86,9 +105,13 @@ def main(argv):
         print(f"error: {live}/infrastructure not found", file=sys.stderr)
         return 2
     drift = same = skip = 0
-    for skill_dir in sorted(d for d in SKILLS.iterdir() if (d / "templates").is_dir()):
-        for tpl, where, live_text in targets(skill_dir, live):
-            label = f"{skill_dir.name:24} {where}"
+    groups = [(d.name, targets(d, live)) for d in sorted(SKILLS.iterdir()) if (d / "templates").is_dir()]
+    groups.append(("(shared)", (
+        (REPO / src, dst, (live / dst).read_text(encoding="utf-8") if (live / dst).is_file() else None)
+        for src, dst in SHARED)))
+    for owner, items in groups:
+        for tpl, where, live_text in items:
+            label = f"{owner:24} {where}"
             if live_text is None:
                 skip += 1
                 print(f"SKIP   {label}  (not in live repo)")
@@ -97,7 +120,8 @@ def main(argv):
                 tpl_text = block(tpl[0].read_text(encoding="utf-8"), tpl[1])
             else:
                 tpl_text = tpl.read_text(encoding="utf-8")
-            a, b = normalize(tpl_text), normalize(live_text)
+            code = isinstance(tpl, tuple) or tpl.suffix in CODE_SUFFIXES
+            a, b = normalize(tpl_text, code), normalize(live_text, code)
             if a == b:
                 same += 1
                 continue

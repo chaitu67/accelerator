@@ -22,6 +22,7 @@ Every skill created or edited in this repo follows [`docs/skill-standard.md`](do
 ## Working rules
 
 - Terraform reaches real infrastructure only through a PR and CI; never apply locally.
-- Names follow `<infra-repo>/docs/naming-conventions.md`.
+- Names follow `docs/naming-conventions.md` (this repo; the infra repo carries a copy that
+  `scripts/check_template_drift.py` keeps identical).
 - Examples stay generic; both repos are public. Nothing may assume a particular infra repo name
   or account: `lint_skills.py` fails a script that hardcodes the infra repo location.

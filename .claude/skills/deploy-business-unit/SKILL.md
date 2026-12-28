@@ -46,7 +46,7 @@ creates the unit's catalogs, never deploys a second tier, and never runs `terraf
 - `docs/organization/<NN>-pattern/<org-slug>/databricks-mapping.md` — the unit's row (display name, root bucket, admin emails).
 - `docs/organization/<NN>-pattern/pattern-definition.md` (one level up from the org's folder) — the pattern's module, scaffold script (`add-pattern<NN>-unit.sh`), and unit-data variable (`pattern<NN>_units.auto.tfvars`).
 - `<infra-repo>/infrastructure/` — existing `pattern<NN>_units_<unit_key>.tf` files and `pattern<NN>_units.auto.tfvars`.
-- `<infra-repo>/docs/naming-conventions.md` — tier ordering and names.
+- `docs/naming-conventions.md` — tier ordering and names.
 
 ### From upstream skills
 
@@ -93,7 +93,7 @@ brand new. Do not hand-edit the generated `pattern<NN>_units_<unit_key>.tf`.
 Add this unit_key's entry to `pattern<NN>_units.auto.tfvars`:
 
 - `workspace = {...}` from the unit's `databricks-mapping.md` row: `display_name` (`<org>_<bu_key>_<env>`
-  per `<infra-repo>/docs/naming-conventions.md`, e.g. `<org>_flightops_dev`), `aws_region` (from `org-structure.yaml`'s `environment_regions[<env>]` or
+  per `docs/naming-conventions.md`, e.g. `<org>_flightops_dev`), `aws_region` (from `org-structure.yaml`'s `environment_regions[<env>]` or
   the unit's own `region_overrides[<env>]`), `root_bucket`, `admin_emails`, and any other field the
   pattern's module schema calls for.
 - `host = null` — nothing references it yet since `catalogs` is empty; never fabricate a placeholder URL.
@@ -158,7 +158,7 @@ approval.
 
 - Reach real infra only through a PR and CI; show the plan; apply only after explicit approval.
 - Confirm account IDs, regions, workspace targets, and the active AWS/Databricks identity — never guess.
-- Follow `<infra-repo>/docs/naming-conventions.md` for names.
+- Follow `docs/naming-conventions.md` for names.
 - Keep one resource type per PR: this PR is workspaces only.
 - Add a new unit as a committed `*.auto.tfvars` edit, never a CI workflow or repo-variable change.
 - Keep examples generic — the repos are public.

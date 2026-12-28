@@ -86,7 +86,7 @@ confirm it actually scaffolded something. Do not hand-edit the generated file.
 
 Add this unit_key's entry to `pattern<NN>_units.auto.tfvars`, from the tier's `databricks-mapping.md` row:
 
-- `workspace = {...}`: `display_name` (`<org>_<bu_key>_<env>` per `<infra-repo>/docs/naming-conventions.md`,
+- `workspace = {...}`: `display_name` (`<org>_<bu_key>_<env>` per `docs/naming-conventions.md`,
   e.g. `<org>_flightops_stg`), `aws_region` (from
   `org-structure.yaml`'s `environment_regions[<env>]` or the unit's own `region_overrides[<env>]`),
   `root_bucket`, `admin_emails`, and any other field the pattern's module schema calls for.
@@ -150,7 +150,7 @@ the user; apply happens only through CI after their approval.
 
 - Reach real infra only through a PR and CI; show the plan; apply only after explicit approval.
 - Confirm account IDs, regions, workspace targets, and the active AWS/Databricks identity — never guess.
-- Follow `<infra-repo>/docs/naming-conventions.md` for names.
+- Follow `docs/naming-conventions.md` for names.
 - Keep one resource type per PR: this PR is workspaces only.
 - Add a new tier as a committed `*.auto.tfvars` edit, never a CI workflow or repo-variable change.
 - Keep examples generic — the repos are public.

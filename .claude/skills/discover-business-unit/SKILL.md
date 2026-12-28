@@ -55,7 +55,7 @@ or changes the org's pattern, never asks about lines of business, and never touc
 - `docs/organization/<NN>-pattern/<org-slug>/org-structure.yaml` — existing units, `organization.environment_tiers`, `organization.regions`, `dr` block.
 - `docs/organization/<NN>-pattern/<org-slug>/databricks-mapping.md` — the per-unit table to extend.
 - `docs/organization/<NN>-pattern/pattern-definition.md` (one level up from the org's subfolder) — the pattern's shape rules for a unit.
-- `<infra-repo>/docs/naming-conventions.md` — slug (`domain`) rules.
+- `docs/naming-conventions.md` — slug (`domain`) rules.
 
 ### From upstream skills
 
@@ -186,7 +186,7 @@ no `lines_of_business` key was written; YAML still parses. Fix and re-check unti
   workspaces) each listed tier becomes its **own separate Terraform unit**: its own workspace, own
   `unit_key` (`<bu_key>_<env>`, e.g. `retail_dev`/`retail_stg`/`retail_prod`), own scaffold run,
   own `pattern<NN>_units.auto.tfvars` entry — confirmed against
-  `meridian-financial/databricks-mapping.md`'s Section 1 (`retail-dev`, `retail-stg`, `retail-prod`
+  `docs/examples/organization/01-pattern/meridian-financial/databricks-mapping.md`'s Section 1 (`retail-dev`, `retail-stg`, `retail-prod`
   are three distinct workspaces). This skill records all tiers; `deploy-business-unit` creates only
   the **first** (lowest); each later tier goes through `discover-environment-tier` then
   `deploy-environment-tier`, one at a time, `dev` before `stg` before `prod`.
@@ -196,4 +196,4 @@ no `lines_of_business` key was written; YAML still parses. Fix and re-check unti
 ## References
 
 - [`docs/known-issues/two-phase-unit-rollout.md`](../../../docs/known-issues/two-phase-unit-rollout.md) — read: why a new unit's workspace and catalogs land in separate PRs.
-- `<infra-repo>/docs/naming-conventions.md` — read: slug and naming rules (sibling repo).
+- `docs/naming-conventions.md` — read: slug and naming rules (sibling repo).

@@ -48,7 +48,7 @@ touched. Its output feeds `map-org-pattern` and `plan-org-deployment`.
 
 ### From the repo
 
-- `<infra-repo>/docs/naming-conventions.md` — environment tiers and domain character rules the
+- `docs/naming-conventions.md` — environment tiers and domain character rules the
   gathered vocabulary must line up with, since `map-org-pattern` later validates against it.
 - `<infra-repo>/docs/organization/patterns.md` (if it exists) — only to see which org-instance
   folders already exist under each pattern (`docs/organization/<N>-pattern/<org-slug>/`), not to
@@ -62,7 +62,7 @@ touched. Its output feeds `map-org-pattern` and `plan-org-deployment`.
 ## Prerequisites
 
 - [ ] The infra repo is present (established by `clone-sibling-repos`) and
-  `<infra-repo>/docs/naming-conventions.md` exists; read it if not already in this conversation.
+  `docs/naming-conventions.md` exists; read it if not already in this conversation.
 
 ## Workflow
 
@@ -212,4 +212,4 @@ move into mapping questions.
 
 - [interview-questions.md](interview-questions.md) — read: the nine interview items, their order,
   and why environments come last.
-- `<infra-repo>/docs/naming-conventions.md` — read: tiers and domain character rules.
+- `docs/naming-conventions.md` — read: tiers and domain character rules.

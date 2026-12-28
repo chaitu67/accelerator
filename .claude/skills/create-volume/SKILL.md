@@ -43,7 +43,7 @@ Ask before touching any file.
 - **Schema** — must already exist in that catalog's `schemas` list. No default.
 - **Volume name** — unique only within `catalog.schema`, but must match the volume pattern
   `<purpose>[_<subtype>]` (lowercase, starts with a letter, underscore-separated, e.g. `raw_files`,
-  `model_artifacts`) from `<infra-repo>/docs/naming-conventions.md`. Enforced by a Terraform
+  `model_artifacts`) from `docs/naming-conventions.md`. Enforced by a Terraform
   `validation` block on `var.volumes` unconditionally (no dev/stg/prod carve-out; volumes have no
   `environment` field), so a bad name fails at `terraform plan`. Never silently rename; show the
   pattern and ask. Default: the map-entry slug doubles as the name unless the user wants them to
@@ -195,7 +195,7 @@ Step 2 reports "Nothing to do", then Steps 3–5. No `.github/workflows/*.yml` e
 - Apply only from a reviewed plan (`deploy.sh apply` hard-refuses without a saved `tfplan`).
 - Confirm catalog, schema, and MANAGED vs. EXTERNAL with the user.
 - Confirm the workspace target, as `create-catalog` does.
-- Follow `<infra-repo>/docs/naming-conventions.md`; require a compliant name for every volume, not
+- Follow `docs/naming-conventions.md`; require a compliant name for every volume, not
   just prod.
 - Keep one resource type per PR; use generic example names (`sales`, `finance`, `analytics`).
 - Add a volume as a committed `volumes.auto.tfvars` entry only.
@@ -230,4 +230,4 @@ Step 2 reports "Nothing to do", then Steps 3–5. No `.github/workflows/*.yml` e
   the live repo.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (workspace auth, saved plan) and `apply` (reviewed plan only).
 - [`docs/known-issues/default-provider-target.md`](../../../docs/known-issues/default-provider-target.md) — read: workspace targeting.
-- `<infra-repo>/docs/naming-conventions.md` — read: volume naming pattern (sibling repo).
+- `docs/naming-conventions.md` — read: volume naming pattern (sibling repo).

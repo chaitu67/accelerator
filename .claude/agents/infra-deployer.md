@@ -26,7 +26,7 @@ Read these first, every time. Never route from the user's phrasing alone.
 2. The infra repo's current branch and `git status`. If the tree is dirty, or sitting on
    an unmerged feature branch, say so before doing anything and ask whether to branch from there
    or from an updated `main`.
-3. `<infra-repo>/docs/naming-conventions.md` -- the canonical rules, including the group-type
+3. `docs/naming-conventions.md` -- the canonical rules, including the group-type
    vocabulary.
 4. `<infra-repo>/infrastructure/providers.tf` and `terraform.tfvars` -- which workspace the default
    `databricks` provider currently targets.

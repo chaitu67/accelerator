@@ -98,5 +98,5 @@ between all of these from what is actually on disk.
 - **Organization skills** never invent org structure the user did not state, never force an org
   onto a pattern that does not fit, never claim capabilities not built (row/column masking,
   service-principal groups), and keep every `prod` name compliant with
-  `<infra-repo>/docs/naming-conventions.md` on paper before anything is submitted.
+  `docs/naming-conventions.md` on paper before anything is submitted.
 - **Examples stay generic** across all layers; both repos are public.

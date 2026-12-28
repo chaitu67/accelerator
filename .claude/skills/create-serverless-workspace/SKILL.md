@@ -210,7 +210,7 @@ Check `serverless_workspace_statuses` (or the Account Console) until the new slu
 - Apply only from a reviewed plan.
 - Confirm the Databricks account ID, the workspace name, and that serverless (not classic) is
   intended.
-- Follow `<infra-repo>/docs/naming-conventions.md`. Its `<org>_<bu>_<env>` workspace rule covers
+- Follow `docs/naming-conventions.md`. Its `<org>_<bu>_<env>` workspace rule covers
   01-pattern workspaces only; a standalone workspace from this skill is not bound by it, but use it
   when the user says the workspace is for a specific business unit and tier.
 - Keep one resource type per PR; use generic example names (`sales`, `finance`, `analytics`).
@@ -247,4 +247,4 @@ Check `serverless_workspace_statuses` (or the Account Console) until the new slu
   Terraform here, never inline in the script; `scripts/check_template_drift.py` compares it with
   the live repo.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (account auth check, saved plan) and `apply` (reviewed plan only).
-- `<infra-repo>/docs/naming-conventions.md` — read: naming rules (sibling repo).
+- `docs/naming-conventions.md` — read: naming rules (sibling repo).

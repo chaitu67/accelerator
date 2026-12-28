@@ -46,7 +46,7 @@ Ask before touching any file; never guess.
 - **Catalog slug/name** — the map key. For `environment = "dev"` (or `stg`) any name works (e.g.
   `analytics`). For `environment = "prod"` it must match the catalog pattern
   `<env>_<domain>[_<subdomain>]` (e.g. `prod_analytics`, `prod_sales_events`) from
-  `<infra-repo>/docs/naming-conventions.md`, enforced by a Terraform `validation` block on
+  `docs/naming-conventions.md`, enforced by a Terraform `validation` block on
   `var.catalogs` at `terraform plan`. Never silently rename; show the pattern and ask for a
   compliant name.
 - **Comment** (optional) — the catalog's purpose.
@@ -228,7 +228,7 @@ to Step 4.
 - Apply only from a reviewed plan (`deploy.sh apply` hard-refuses without a saved `tfplan`).
 - Confirm the target workspace against the default provider's actual current target before
   proceeding; confirm bucket name, catalog name, and the active AWS identity.
-- Follow `<infra-repo>/docs/naming-conventions.md`; for a `prod` catalog, require a compliant name.
+- Follow `docs/naming-conventions.md`; for a `prod` catalog, require a compliant name.
 - Give each catalog its own bucket + IAM role + storage credential (matches `modules/workspace`'s
   self-containment). A shared credential/bucket across catalogs is a separate design.
 - Keep one resource type per PR; use generic example names (`sales`, `finance`, `analytics`).
@@ -270,4 +270,4 @@ to Step 4.
 - `${CLAUDE_SKILL_DIR}/deploy.sh` — execute: `plan` (workspace auth, bucket check, saved plan) and `apply` (reviewed plan only).
 - [`docs/known-issues/default-provider-target.md`](../../../docs/known-issues/default-provider-target.md) — read: workspace targeting.
 - [`docs/known-issues/iam-propagation.md`](../../../docs/known-issues/iam-propagation.md) — read: IAM propagation.
-- `<infra-repo>/docs/naming-conventions.md` — read: catalog naming pattern (sibling repo).
+- `docs/naming-conventions.md` — read: catalog naming pattern (sibling repo).

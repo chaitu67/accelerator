@@ -56,7 +56,7 @@ touches Terraform.
 - `docs/organization/<NN>-pattern/pattern-definition.md` — catalog-shape rules (e.g. `01-pattern`: catalog `domain` = the unit's own key, `subdomain` = the LOB's key; `bronze`/`silver`/`gold` schemas by default).
 - `<infra-repo>/infrastructure/pattern<NN>_units.auto.tfvars` — read only: whether the tier's entry still has `host = null`
   (expected before the unit's first catalog; tells `deploy-line-of-business` to set it).
-- `<infra-repo>/docs/naming-conventions.md` — catalog and slug naming.
+- `docs/naming-conventions.md` — catalog and slug naming.
 
 ### From upstream skills
 
@@ -168,7 +168,7 @@ until all pass.
 
 - **Catalogs are per tier.** Each catalog belongs to one tier's own workspace (`unit_key` =
   `<bu_key>_<env>`, its own `pattern<NN>_units.auto.tfvars` entry) — confirmed against
-  `meridian-financial`'s mapping, where `retail-dev`'s catalogs are a separate set from
+  `docs/examples/organization/01-pattern/meridian-financial`'s mapping, where `retail-dev`'s catalogs are a separate set from
   `retail-prod`'s. A catalog at a lower tier does not exist at a new tier until created there.
 - The tier's workspace must exist before its catalogs: see
   [two-phase-unit-rollout.md](../../../docs/known-issues/two-phase-unit-rollout.md).
@@ -176,4 +176,4 @@ until all pass.
 ## References
 
 - [`docs/known-issues/two-phase-unit-rollout.md`](../../../docs/known-issues/two-phase-unit-rollout.md) — read: why catalogs follow the workspace in a second PR.
-- `<infra-repo>/docs/naming-conventions.md` — read: catalog and group naming (sibling repo).
+- `docs/naming-conventions.md` — read: catalog and group naming (sibling repo).

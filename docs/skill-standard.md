@@ -97,7 +97,7 @@ Mapping from today's headings: `Before starting` → Prerequisites; `Phase N` �
 - **Say execute vs read.** "Run `deploy.sh plan`" vs "See `implement.sh` for the module shape".
 - **One default, one escape hatch.** Don't offer five options.
 - **Consistent terms.** Use the same word for the same thing across all skills (`workspace`,
-  `catalog`, `unit`, `tier`, `pattern`) — see `<infra-repo>/docs/naming-conventions.md`.
+  `catalog`, `unit`, `tier`, `pattern`) — see `docs/naming-conventions.md`.
 - **No time-sensitive text.** No "as of last week" / "currently in beta". Dated decisions go in
   `docs/`, not the skill.
 - **Forward slashes, repo-relative paths, `${CLAUDE_SKILL_DIR}`** for bundled scripts.
@@ -115,7 +115,7 @@ These go in the relevant skill's `### Always` / `### Never` whenever its `risk` 
   explicit approval; never `terraform destroy` unless the request says so in those words.
 - Never guess account IDs, regions, workspace targets, or the active AWS/Databricks identity —
   confirm.
-- Names follow `<infra-repo>/docs/naming-conventions.md`; link it, don't restate it.
+- Names follow `docs/naming-conventions.md`; link it, don't restate it.
 - One resource type per PR.
 - Generic examples only (`sales`, `finance`, `analytics`) — the repos are public.
 - A new instance of an existing resource type is a committed `*.auto.tfvars` edit, never a CI

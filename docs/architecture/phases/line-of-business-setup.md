@@ -11,7 +11,7 @@ Numbered `line-of-business-setup` (after `business-unit-setup`) because it assum
 this group never creates a workspace itself; that's `business-unit-setup`'s (or `organization-setup`'s, or
 `environment-tier-setup`'s) job. A catalog always belongs to one specific (business unit ×
 environment tier) unit — its own `unit_key` (`<bu_key>_<env>`), its own
-`pattern<NN>_units.auto.tfvars` entry (confirmed against `meridian-financial`'s mapping: e.g.
+`pattern<NN>_units.auto.tfvars` entry (confirmed against `docs/examples/organization/01-pattern/meridian-financial`'s mapping: e.g.
 `retail-dev`'s catalogs are a separate set from `retail-prod`'s). A LOB needed across more than one
 of a BU's tiers means running this group once per tier, never once for the whole BU.
 
