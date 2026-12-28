@@ -1,6 +1,6 @@
 # Test fixture: a complete, valid contract with fictional data. Real contracts live in
 # contracts/<domain>/ and are written by the accelerator's draft-data-contract skill.
-apiVersion: v3.0.2
+apiVersion: v3.2.0
 kind: DataContract
 id: 6f1c2f0e-8a52-4c39-9a57-0d6a3c1e2b10
 name: crm_customers
@@ -75,10 +75,12 @@ servers:
     catalog: dev_sales
     schema: standard
 team:
-  - username: example-owner
-    role: owner
-  - username: example-steward
-    role: steward
+  name: sales-data
+  members:
+    - username: example-owner
+      role: owner
+    - username: example-steward
+      role: steward
 roles:
   - role: acl_dev_sales_reader
     access: read

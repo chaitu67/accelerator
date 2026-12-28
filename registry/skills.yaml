@@ -30,7 +30,7 @@ skills:
     kind: bootstrap
     risk: writes-code
     requires: []
-    required_by: [bootstrap-datasets-repo, bootstrap-infra-repo, manage-auth]
+    required_by: [bootstrap-datasets-repo, bootstrap-infra-repo, draft-data-contract, manage-auth]
     path: .claude/skills/setup-local-env/SKILL.md
     description: "Sets up or refreshes the accelerator project's local dev environment, a project-scoped Python venv plus the Terraform, AWS, Databricks, and GitHub command-line tools. Use when the user asks to set up, install, or refresh the local environment or toolchain, or before running Python/terraform/aws/databricks/gh commands in this project. Not for cloning sibling repos (use clone-sibling-repos)."
   - name: configure-github-oidc
@@ -46,7 +46,7 @@ skills:
     kind: bootstrap
     risk: writes-code
     requires: [setup-local-env]
-    required_by: [bootstrap-datasets-repo, bootstrap-infra-repo, configure-github-repo]
+    required_by: [bootstrap-datasets-repo, bootstrap-infra-repo, configure-github-repo, draft-data-contract]
     path: .claude/skills/manage-auth/SKILL.md
     description: "Authenticates every local tool (AWS, Databricks, GitHub, and providers added later) from one gitignored accelerator/.env, preferring browser SSO over keys. Use when credentials are missing or invalid, the user asks to log in, switch workspace or profile, fill .env, or add an integration's credentials. Not for CI auth (use configure-github-oidc)."
   - name: open-terraform-pr
@@ -238,7 +238,7 @@ skills:
     kind: workflow
     risk: writes-infra
     requires: [create-catalog, create-volume, open-terraform-pr]
-    required_by: [bootstrap-datasets-repo]
+    required_by: [bootstrap-datasets-repo, draft-data-contract]
     path: .claude/skills/setup-landing-zone/SKILL.md
     description: "Sets up a domain's landing zone for standard datasets: the <env>_<domain> catalog with landing and standard schemas plus the landing.files volume where source files arrive, in two PRs. Use when the user wants files to land somewhere for a new domain, or before onboarding the first standard dataset of a domain. Not for one-off catalogs or volumes (use create-catalog or create-volume)."
   - name: bootstrap-datasets-repo
@@ -246,9 +246,17 @@ skills:
     kind: bootstrap
     risk: writes-infra
     requires: [setup-local-env, manage-auth, bootstrap-infra-repo, setup-landing-zone, configure-github-oidc, configure-github-repo, open-terraform-pr]
-    required_by: []
+    required_by: [draft-data-contract]
     path: .claude/skills/bootstrap-datasets-repo/SKILL.md
     description: "Creates the standard-datasets repo with its Asset Bundle, generic contract-driven loader, tests and CI, and gives its CI a least-privilege Databricks identity. Use when a user wants to start onboarding standard datasets and has no standard-datasets repo yet, or asks to create or bootstrap it. Not for writing contracts (use draft-data-contract) or the infra repo (use bootstrap-infra-repo)."
+  - name: draft-data-contract
+    layer: data
+    kind: capability
+    risk: writes-code
+    requires: [setup-local-env, manage-auth, setup-landing-zone, bootstrap-datasets-repo]
+    required_by: []
+    path: .claude/skills/draft-data-contract/SKILL.md
+    description: "Profiles a file that landed in a domain's landing volume and drafts its ODCS v3.2.0 data contract, asking only for what the file cannot tell, then opens a pull request in the standard-datasets repo. Use when a new file feed has landed and needs a contract, or the user asks to onboard, describe, or write a contract for a landed file. Not for deploying it (use deploy-data-contract)."
   - name: audit-repo-security
     layer: governance
     kind: cross-cutting

@@ -64,9 +64,9 @@ def conform(spec: DatasetSpec, raw: DataFrame) -> tuple[DataFrame, list[str]]:
         raise Rejected(plan.reject_reason)
     cols = []
     for c in spec.columns:
-        if c.name in raw.columns:
-            cols.append(F.col(f"`{c.name}`").cast(c.physical_type).alias(c.name))
-            cols.append(F.col(f"`{c.name}`").isNotNull().alias(f"__raw_{c.name}"))
+        if c.source_name in raw.columns:
+            cols.append(F.col(f"`{c.source_name}`").cast(c.physical_type).alias(c.name))
+            cols.append(F.col(f"`{c.source_name}`").isNotNull().alias(f"__raw_{c.name}"))
         else:
             cols.append(F.lit(None).cast(c.physical_type).alias(c.name))
             cols.append(F.lit(False).alias(f"__raw_{c.name}"))

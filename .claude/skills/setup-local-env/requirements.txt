@@ -2,3 +2,7 @@
 # One package per line (pip requirement spec syntax). Add more as the project grows,
 # then re-run the setup-local-env skill to sync the venv.
 boto3
+# draft-data-contract: profile landed files, write and check ODCS contracts.
+duckdb
+pyyaml
+jsonschema

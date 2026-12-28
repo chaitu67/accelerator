@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from standard_ingest.contract import create_table_sql, discover, load, plan_columns, to_spec, validate
+from standard_ingest.contract import create_table_sql, discover, load, plan_columns, schema_errors, to_spec, validate
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures" / "contracts"
@@ -31,6 +31,33 @@ def test_fixture_is_valid(doc):
     assert validate(doc) == []
 
 
+def test_fixture_matches_the_published_odcs_schema(doc):
+    assert schema_errors(doc) == []
+
+
+def test_schema_check_catches_what_odcs_forbids(doc):
+    d = copy.deepcopy(doc)
+    d["schema"][0]["properties"][0]["notAField"] = 1
+    d["servers"][0].pop("catalog")
+    errs = schema_errors(d)
+    assert errs and all(e.startswith("ODCS schema:") for e in errs)
+
+
+def test_legacy_team_list_is_accepted(doc):
+    d = copy.deepcopy(doc)
+    d["team"] = d["team"]["members"]
+    assert validate(d) == []
+
+
+def test_source_column_maps_a_file_header(doc):
+    d = copy.deepcopy(doc)
+    d["schema"][0]["properties"][2]["customProperties"] = [{"property": "sourceColumn", "value": "Signup Date"}]
+    s = to_spec(d, "dev")
+    assert s.columns[2].name == "signup_date" and s.columns[2].source_name == "Signup Date"
+    assert plan_columns(s, ["customer_id", "email", "Signup Date"]).reject_reason is None
+    assert "signup_date" in plan_columns(s, ["customer_id", "email", "signup_date"]).extra
+
+
 def test_spec_derives_names_and_paths(doc):
     s = to_spec(doc, "dev")
     assert s.table == "dev_sales.standard.crm_customers"
@@ -53,7 +80,8 @@ def test_spec_derives_names_and_paths(doc):
         (lambda d: d["schema"][0]["properties"][1].update(physicalType="varchar"), "physicalType"),
         (lambda d: d["schema"][0]["properties"][0].update(required=False), "primary key column must be required"),
         (lambda d: d["servers"][0].update(catalog="sales"), "catalog must be <env>_<domain>"),
-        (lambda d: d.update(team=[{"username": "x", "role": "owner"}]), "owner and a steward"),
+        (lambda d: d.update(team={"members": [{"username": "x", "role": "owner"}]}), "owner and a steward"),
+        (lambda d: d["schema"][0]["properties"][1].update(logicalType="text"), "logicalType must be one of"),
         (lambda d: d["roles"].append({"role": "sales_readers"}), "acl_<env>_sales_"),
         (lambda d: d.update(slaProperties=[]), "frequency and latency"),
         (lambda d: set_cp(d, "loadType", "upsert"), "loadType"),
