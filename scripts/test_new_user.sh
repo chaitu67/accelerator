@@ -111,6 +111,32 @@ if bash "$SKILLS/deploy-data-contract/deploy.sh" job sales crm_customers >"$WORK
 else
   fail "deploy-data-contract job"; cat "$WORK/job.log"
 fi
+
+echo "== onboard-dataset: inspect a local feed, and smoke fixtures that fit the contract"
+mkdir -p "$WORK/feed"
+cp "$SKILLS/draft-data-contract/fixtures/crm_customers.csv" "$WORK/feed/customers_2026-01-01.csv"
+cp "$SKILLS/draft-data-contract/fixtures/crm_customers.csv" "$WORK/feed/customers_2026-01-02.csv"
+printf 'other,header\n1,2\n' >"$WORK/mixed.csv"
+if bash "$SKILLS/onboard-dataset/onboard.sh" inspect "$WORK/feed" >"$WORK/onboard.log" 2>&1 &&
+  grep -q "files:   2" "$WORK/onboard.log" && grep -q "suggest: dataset=customers" "$WORK/onboard.log" &&
+  cp "$WORK/mixed.csv" "$WORK/feed/" && ! bash "$SKILLS/onboard-dataset/onboard.sh" inspect "$WORK/feed" >>"$WORK/onboard.log" 2>&1 &&
+  bash "$SKILLS/onboard-dataset/onboard.sh" smoke sales crm_customers >>"$WORK/onboard.log" 2>&1 &&
+  (cd "$DATASETS" && python3 - "$ds" >>"$WORK/onboard.log" 2>&1 <<'PYEOF'
+import csv, sys
+sys.path.insert(0, "src")
+from standard_ingest.contract import load, plan_columns, to_spec
+spec = to_spec(load(f"{sys.argv[1]}/contract.odcs.yaml"), "dev")
+for kind in ("loaded/smoke_good.csv", "rejected/smoke_bad.csv"):
+    header = next(csv.reader(open(f"{sys.argv[1]}/smoke/{kind}")))
+    assert plan_columns(spec, header).reject_reason is None, (kind, header)
+print("smoke fixture headers match the contract")
+PYEOF
+  ) &&
+  (cd "$DATASETS" && python3 -m pytest -q -p no:cacheprovider tests/test_datasets.py >>"$WORK/onboard.log" 2>&1); then
+  pass "a folder of one feed inspects (and a mixed one is refused); smoke fixtures fit the contract and the folder guards"
+else
+  fail "onboard-dataset"; cat "$WORK/onboard.log"
+fi
 rm -rf "$DATASETS/datasets/sales"
 find "$DATASETS" -name __pycache__ -type d -prune -exec rm -rf {} +
 

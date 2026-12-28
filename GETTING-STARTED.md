@@ -71,6 +71,7 @@ and opens a pull request, you review the plan, you merge and approve the apply.
 | Volumes | **create-volume** |
 | A whole organization (business units, environments, lines of business) | **discover-org-structure**, then **map-org-pattern**, **plan-org-deployment**, **deploy-organization** |
 | Standard datasets (file loads defined by data contracts) | **setup-landing-zone** for a domain, then **bootstrap-datasets-repo** once; see [`docs/dataset-standard.md`](docs/dataset-standard.md) |
+| A new dataset from a local file or folder, end to end | **`/onboard-dataset <path>`** (lands it in S3, contract PR, deploy PR, CI deploy and smoke, load check) |
 
 Names follow [`docs/naming-conventions.md`](docs/naming-conventions.md). Worked organization
 examples, all fictional, are in [`docs/examples/`](docs/examples/).
