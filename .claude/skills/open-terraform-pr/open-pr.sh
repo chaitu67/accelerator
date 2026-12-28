@@ -40,10 +40,11 @@ done
 
 cd "$DATABRICKS_REPO"
 
-if ! gh auth status >/dev/null 2>&1; then
-  echo "gh not authenticated -> run 'gh auth login' in your own terminal first." >&2
-  exit 1
-fi
+# Local auth comes from accelerator/.env (docs/auth-standard.md).
+# shellcheck source=../../../scripts/lib/auth.sh
+. "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
+auth_init || exit 1
+auth_ensure github || exit 1
 
 echo "== Fetching origin/$BASE_BRANCH =="
 git fetch origin "$BASE_BRANCH" --quiet

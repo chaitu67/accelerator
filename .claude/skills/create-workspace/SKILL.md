@@ -56,15 +56,16 @@ Ask before touching any file; never guess or silently default anything with real
   account (credentials/storage configs can be shared across workspaces).
 - **Pricing tier** — STANDARD / PREMIUM / ENTERPRISE. Default PREMIUM (needed for most governance
   features), but ask rather than assume.
-- **Databricks account ID** — from the Account Console (top right), or
-  `grep account_id ~/.databrickscfg` if the user has logged in at the account level before.
+- **Databricks account ID** — from the Account Console (top right), or `DATABRICKS_ACCOUNT_ID`
+  in `accelerator/.env` (`manage-auth/auth.sh status databricks`) if it is already set.
   Always confirm explicitly even when discoverable: a workspace under the wrong account is a real,
   costly mistake. Needed once; every workspace in the map shares the same account.
 - **AWS identity confirmation** — run `aws sts get-caller-identity` and show the account, so the
   IAM role and S3 bucket land in the same account `configure-github-oidc` already confirmed and
   scoped CI's role to.
-- **`databricks_account_profile`** — local Databricks CLI profile for account-level auth. Default
-  `ACCOUNT`.
+- **Local account login** — `DATABRICKS_ACCOUNT_ID` and `DATABRICKS_ACCOUNT_PROFILE` (default
+  `ACCOUNT`) in `accelerator/.env`, set and logged in through `manage-auth`. `deploy.sh` refuses
+  to run if `.env`'s account ID differs from `account.auto.tfvars`.
 - **`root_bucket_force_destroy`** — default `false` (AWS's safe default); `true` only if the user
   explicitly wants easy teardown of a disposable workspace.
 - **Workspace admins (`admin_emails`)** — account user emails to get ADMIN on this workspace.
@@ -74,8 +75,8 @@ Ask before touching any file; never guess or silently default anything with real
 
 ### From the repo
 
-- `databricks/infrastructure/terraform.tfvars` (gitignored) — existing `aws_region`; holds
-  `databricks_account_profile`.
+- `databricks/infrastructure/terraform.tfvars` (gitignored, optional) — existing `aws_region`.
+- `accelerator/.env` — the account and workspace profiles `deploy.sh` hands to Terraform.
 - `databricks/infrastructure/workspaces.auto.tfvars` (committed) — existing workspace entries.
 - `databricks/infrastructure/account.auto.tfvars` (committed) — `databricks_account_id`, if set.
 - `databricks/infrastructure/backend.tf` — must already point at the S3 backend.
@@ -129,8 +130,8 @@ Collect and confirm every input above. Then add a new entry to the `workspaces` 
 bucket names and tiers already appear in every `terraform plan`/PR comment.
 
 First time only, write `databricks_account_id` into `databricks/infrastructure/account.auto.tfvars`
-(committed). `databricks_account_profile` is a local dev-machine preference, not needed by CI; it
-can stay in the gitignored `terraform.tfvars`.
+(committed). Local auth (profiles) lives in `accelerator/.env`, not in any tfvars file; CI does not
+need it.
 
 ### Step 2: Scaffold the module
 
@@ -167,10 +168,11 @@ way the user wants (state is the same S3 backend either way):
 bash ${CLAUDE_SKILL_DIR}/deploy.sh plan
 ```
 
-- Checks account-level auth (`databricks auth profiles`); if not authenticated, runs
-  `databricks auth login --host https://accounts.cloud.databricks.com --account-id <id> --profile <databricks_account_profile>`
-  — a browser OAuth login, safe to run directly. It must be done by an account admin, not a
-  workspace user/admin; that is the most likely reason it fails.
+- Loads `accelerator/.env` and runs `manage-auth` `check aws databricks`; if not authenticated,
+  `login` opens the browser (`databricks auth login --host https://accounts.cloud.databricks.com
+  --account-id <id> --profile <DATABRICKS_ACCOUNT_PROFILE>`), safe to run directly. It must be
+  done by an account admin, not a workspace user/admin; that is the most likely reason it fails.
+  Then hands the `.env` profiles to `terraform plan` as `-var` flags.
 - Warns (does not block) if any `root_bucket` in `workspaces.auto.tfvars` already exists and is
   reachable — S3 names are global, so a collision needs a different name.
 - Runs `terraform init` and `terraform plan -out=tfplan`, saving
@@ -214,7 +216,6 @@ genuinely new kind of input (e.g. customer-managed VPC) is a module change (vari
 
 - `databricks/infrastructure/workspaces.auto.tfvars` — new map entry; committed.
 - `databricks/infrastructure/account.auto.tfvars` — `databricks_account_id`, first time; committed.
-- `databricks/infrastructure/terraform.tfvars` — `databricks_account_profile` if set; gitignored.
 - First run only: `mws_provider.tf`, `modules/workspace/*.tf`, `workspaces.tf`, `variables.tf`,
   `outputs.tf`; committed.
 - `databricks/infrastructure/tfplan` — local plan file (option B); deleted after apply.

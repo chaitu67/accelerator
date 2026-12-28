@@ -43,8 +43,9 @@ gap. It installs, configures and writes nothing itself; authentication gaps are 
 - Sibling `databricks` repo and its `infrastructure/` directory.
 - `databricks/infrastructure/versions.tf` — the Terraform `required_version` constraint
   (`>= 1.5.0` as scaffolded).
-- `databricks/infrastructure/terraform.tfvars` — presence, and `databricks_host` as a fallback
-  credential signal.
+- `databricks/infrastructure/terraform.tfvars` — presence only (optional).
+- `accelerator/.env` — loaded through `scripts/lib/env.sh`; credentials are checked with
+  `manage-auth/auth.sh check aws` and `check databricks`.
 
 ### From upstream skills
 
@@ -80,15 +81,13 @@ anything required is missing. It checks, in order:
 2. **`infrastructure/` Terraform scaffold** exists inside it.
 3. **CLI tools** on `PATH`: `terraform`, `aws`, `databricks` — plus that the installed Terraform
    version satisfies the `required_version` constraint in `versions.tf` (`>= 1.5.0` as scaffolded).
-4. **AWS credentials** — `aws sts get-caller-identity` succeeds for the profile Terraform will use:
-   `$AWS_PROFILE`, else `aws_profile` in `terraform.tfvars`, else `default` (the same order as
-   `manage-auth`); reports the account, ARN and profile.
-5. **Databricks credentials** — `databricks current-user me` succeeds (falls back to checking for
-   host/token material if the CLI itself is not installed yet).
-6. **`terraform.tfvars`** present — a `[WARN]`, not `[MISSING]`: every variable it sets has a
-   default or a fallback (`aws_region` defaults to `us-east-1`, profiles to the ambient ones), and
-   CI never reads it. Copy it from `terraform.tfvars.example` when the defaults are wrong for this
-   machine.
+4. **`accelerator/.env`** — exists, untracked, mode 600, and loads.
+5. **AWS and Databricks credentials** — `manage-auth`'s `check` passes for each, using the method
+   and profiles in `.env`: `aws sts get-caller-identity` (ARN), `databricks current-user me`
+   (workspace user) and, when `DATABRICKS_ACCOUNT_ID` is set, the account. The same identities the
+   deploy scripts hand to Terraform.
+6. **`terraform.tfvars`** — optional, reported `[OK]` either way: auth profiles come from `.env`,
+   and `aws_region` defaults to `us-east-1`. CI never reads it.
 
 ### Step 2: Hand off each gap to its fix
 

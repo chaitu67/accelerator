@@ -5,17 +5,26 @@
 # environment-gated apply runs). No Databricks secret is created or stored --
 # GitHub's own OIDC token is exchanged for a Databricks token at run time.
 #
-# Requires account-level Databricks auth already set up (the ACCOUNT profile
-# created by create-workspace's deploy.sh / an account admin
-# login) -- this is account-admin territory, same as workspace creation.
+# Requires account-level Databricks auth from accelerator/.env (DATABRICKS_ACCOUNT_ID and
+# DATABRICKS_ACCOUNT_PROFILE, logged in by an account admin via manage-auth) -- this is
+# account-admin territory, same as workspace creation.
 set -euo pipefail
 
-REPO_SLUG="${1:-}"
-DATABRICKS_HOST="${2:-}"
-ENVIRONMENT_NAME="${3:-production}"
-ACCOUNT_PROFILE="${4:-ACCOUNT}"
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
+# Local auth comes from accelerator/.env (docs/auth-standard.md).
+# shellcheck source=../../../scripts/lib/auth.sh
+. "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
+auth_init
 
-if [ -z "$REPO_SLUG" ] || [ -z "$DATABRICKS_HOST" ]; then
+REPO_SLUG="${1:-}"
+# Not named DATABRICKS_HOST: the CLI reads that variable itself and it would collide with
+# --profile on every account-level call below.
+WORKSPACE_HOST="${2:-${DATABRICKS_WORKSPACE_HOST:-}}"
+ENVIRONMENT_NAME="${3:-production}"
+ACCOUNT_PROFILE="${4:-${DATABRICKS_ACCOUNT_PROFILE:-ACCOUNT}}"
+
+if [ -z "$REPO_SLUG" ] || [ -z "$WORKSPACE_HOST" ]; then
   echo "Usage: setup-databricks-federation.sh <owner/repo> <databricks-host> [environment-name] [account-profile]" >&2
   exit 1
 fi
@@ -37,16 +46,15 @@ ISSUER="https://token.actions.githubusercontent.com"
 # TOKEN_SUBJECT_INVALID error echoes back the exact subject/audience a
 # passing policy needs -- that's the most reliable way to get this right,
 # more so than any doc, since GitHub/Databricks can both change these details.
-if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+if command -v gh >/dev/null 2>&1 && bash "$MANAGE_AUTH" check github >/dev/null 2>&1; then
   OWNER_ID="$(gh api "users/$GH_ORG" --jq .id 2>/dev/null || gh api "orgs/$GH_ORG" --jq .id 2>/dev/null || true)"
   REPO_ID="$(gh api "repos/$REPO_SLUG" --jq .id 2>/dev/null || true)"
 fi
 
 echo "== Checking account-level Databricks authentication (profile: $ACCOUNT_PROFILE) =="
-# NOTE: `current-user me` is a workspace-scoped SCIM call and always fails against the
-# accounts.cloud.databricks.com host this profile points at (no workspace context) -- checking
-# the profile's own "valid" flag (same as create-workspace's deploy.sh) is the correct check.
-PROFILES_JSON="$(databricks auth profiles -o json 2>/dev/null || true)"
+env_require DATABRICKS_ACCOUNT_ID || { echo "-> set DATABRICKS_ACCOUNT_ID in .env (manage-auth)." >&2; exit 1; }
+echo "(This must be an ACCOUNT ADMIN login, not just a workspace admin/user.)"
+auth_ensure databricks
 
 # The account-level (mws) provider requests an OIDC token audienced to the
 # Databricks account ID itself, not a github.com/<org> URL -- confirmed live
@@ -54,42 +62,7 @@ PROFILES_JSON="$(databricks auth profiles -o json 2>/dev/null || true)"
 # subject/audience a passing policy needs. Trusting both audiences is
 # defense in depth in case a plain (non-account-scoped) provider use ever
 # requests the github.com/<org> form instead.
-DATABRICKS_ACCOUNT_ID="$(echo "$PROFILES_JSON" | python3 -c "
-import json, sys
-try:
-    data = json.load(sys.stdin)
-except Exception:
-    data = {}
-for p in data.get('profiles', []):
-    if p.get('name') == '$ACCOUNT_PROFILE':
-        print(p.get('account_id', ''))
-        break
-" 2>/dev/null || true)"
-
-AUDIENCES_JSON="[\"https://github.com/${GH_ORG}\"]"
-if [ -n "${DATABRICKS_ACCOUNT_ID:-}" ]; then
-  AUDIENCES_JSON="[\"https://github.com/${GH_ORG}\", \"${DATABRICKS_ACCOUNT_ID}\"]"
-fi
-
-ALREADY_VALID="$(echo "$PROFILES_JSON" | python3 -c "
-import json, sys
-try:
-    data = json.load(sys.stdin)
-except Exception:
-    data = {}
-for p in data.get('profiles', []):
-    if p.get('name') == '$ACCOUNT_PROFILE' and p.get('valid'):
-        print('yes')
-        break
-" 2>/dev/null || true)"
-
-if [ "$ALREADY_VALID" != "yes" ]; then
-  echo "Not authenticated for profile '$ACCOUNT_PROFILE'." >&2
-  echo "Run: databricks auth login --host https://accounts.cloud.databricks.com --account-id <id> --profile $ACCOUNT_PROFILE" >&2
-  echo "(This must be done by an ACCOUNT ADMIN, not just a workspace admin/user.)" >&2
-  exit 1
-fi
-echo "Already authenticated."
+AUDIENCES_JSON="[\"https://github.com/${GH_ORG}\", \"${DATABRICKS_ACCOUNT_ID}\"]"
 
 echo
 echo "== Service principal: $SP_DISPLAY_NAME =="
@@ -117,14 +90,18 @@ fi
 
 echo
 echo "== Workspace assignment =="
-WORKSPACE_ID="$(grep -B5 "host *= *$DATABRICKS_HOST" "$HOME/.databrickscfg" 2>/dev/null \
-  | grep -oE 'workspace_id *= *[0-9]+' | grep -oE '[0-9]+' | head -1 || true)"
+# Resolve the numeric workspace ID from the account API (deployment_name is the host's first label).
+WS_DEPLOYMENT="${WORKSPACE_HOST#https://}"
+WS_DEPLOYMENT="${WS_DEPLOYMENT%%.*}"
+WORKSPACE_ID="$(databricks account workspaces list --profile "$ACCOUNT_PROFILE" -o json 2>/dev/null | python3 -c "
+import json, sys
+for w in json.load(sys.stdin) or []:
+    if w.get('deployment_name') == sys.argv[1]:
+        print(w.get('workspace_id', ''))
+        break
+" "$WS_DEPLOYMENT" 2>/dev/null || true)"
 if [ -z "$WORKSPACE_ID" ]; then
-  WORKSPACE_ID="$(grep -A5 '^\[DEFAULT\]' "$HOME/.databrickscfg" 2>/dev/null \
-    | grep -oE 'workspace_id *= *[0-9]+' | grep -oE '[0-9]+' | head -1 || true)"
-fi
-if [ -z "$WORKSPACE_ID" ]; then
-  echo "Warning: could not resolve a numeric workspace_id for $DATABRICKS_HOST from ~/.databrickscfg." >&2
+  echo "Warning: could not resolve a numeric workspace_id for $WORKSPACE_HOST from the account's workspace list." >&2
   echo "Skipping workspace assignment -- grant it manually: Account Console > Workspaces > "\
        "<workspace> > Permissions > add '$SP_DISPLAY_NAME'." >&2
 else

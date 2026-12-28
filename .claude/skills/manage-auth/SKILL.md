@@ -188,9 +188,8 @@ use it means the user should blank it. Return to the failing step until `check` 
 - The interactive `aws configure` and `aws configure sso` prompts are no longer used: keys go in
   `.env`, and SSO settings are written from `.env`. An existing `sso_session`-style profile still
   works if `AWS_PROFILE` names it, but `login` writes the per-profile keys.
-- Until scripts migrate to `scripts/lib/env.sh` (plan `docs/plans/auth-framework.md`, PR 2), some
-  deploy scripts still read `aws_profile` and the Databricks profiles from
-  `databricks/infrastructure/terraform.tfvars` and `$AWS_PROFILE` from the shell.
+- Local Terraform with `DATABRICKS_AUTH_METHOD=key` is refused by `scripts/lib/auth.sh`: the
+  root module's account provider has no client-secret input yet. Use `sso` for Databricks.
 
 ## References
 

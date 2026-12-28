@@ -35,22 +35,13 @@ if [ ! -f "$INFRA_DIR/volumes.auto.tfvars" ]; then
   exit 1
 fi
 
-# Same rationale as 5.2's deploy.sh: check auth against the SAME profile
-# Terraform's default provider actually uses (from the gitignored
-# terraform.tfvars), not whatever profile the bare `databricks` CLI would
-# otherwise resolve on its own.
-WORKSPACE_PROFILE="$(grep -hE '^databricks_profile' "$INFRA_DIR/terraform.tfvars" 2>/dev/null \
-  | head -1 | sed -E 's/^databricks_profile[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/')"
-[ -z "$WORKSPACE_PROFILE" ] && WORKSPACE_PROFILE="DEFAULT"
-
-echo "== Checking workspace-level Databricks authentication (profile: $WORKSPACE_PROFILE) =="
-if ! databricks current-user me --profile "$WORKSPACE_PROFILE" >/dev/null 2>&1; then
-  echo "Not authenticated (or the configured profile/host can't reach the target workspace)." >&2
-  echo "Run the manage-auth skill, and confirm databricks_host/databricks_profile" >&2
-  echo "in terraform.tfvars actually point at the workspace you want these volumes created in." >&2
-  exit 1
-fi
-echo "Authenticated."
+# Auth comes from accelerator/.env (docs/auth-standard.md, scripts/lib/auth.sh): the same
+# workspace profile and host the Terraform default provider is handed below.
+. "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
+auth_init || exit 1
+echo "== Checking authentication: AWS, Databricks workspace =="
+auth_ensure aws databricks || exit 1
+auth_terraform_vars || exit 1
 
 cd "$INFRA_DIR" || exit 1
 echo

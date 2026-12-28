@@ -19,7 +19,7 @@ Agreed 2026-12-28. Standard: [`docs/auth-standard.md`](../auth-standard.md).
    with aws/databricks/github adapters, this plan and the standard. Replaces `authenticate-aws`
    and `authenticate-databricks`; references renamed. CI: shellcheck covers adapters and the
    loader; `auth.sh example-check` runs.
-2. **Migrate consumers** — `check-prerequisites`, `check-cicd-prerequisites`, the four
+2. **Migrate consumers** (done: `scripts/lib/auth.sh`) — `check-prerequisites`, `check-cicd-prerequisites`, the four
    `deploy.sh`, the `configure-github-oidc` scripts, `open-pr.sh`, `scaffold-infrastructure`
    `init.sh` source `env.sh`. Deploy scripts pass `TF_VAR_aws_profile`,
    `TF_VAR_databricks_profile`, `TF_VAR_databricks_account_profile` (or the key-method

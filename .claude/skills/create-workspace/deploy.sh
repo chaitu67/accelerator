@@ -34,37 +34,24 @@ if [ ! -f "$INFRA_DIR/workspaces.auto.tfvars" ]; then
   exit 1
 fi
 
-# databricks_account_id lives in the committed account.auto.tfvars (shared, not secret);
-# databricks_account_profile is a local-only preference and may still be in the gitignored
-# terraform.tfvars. Check both, preferring whichever is actually set.
-tfvar() {
-  grep -hE "^$1" "$INFRA_DIR/account.auto.tfvars" "$INFRA_DIR/terraform.tfvars" 2>/dev/null \
-    | head -1 | sed -E "s/^$1[[:space:]]*=[[:space:]]*\"([^\"]*)\".*/\1/"
-}
+# Auth comes from accelerator/.env (docs/auth-standard.md, scripts/lib/auth.sh). The account
+# this repo deploys to (committed account.auto.tfvars) must be the one .env logs in to.
+. "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
+auth_init || exit 1
+env_require DATABRICKS_ACCOUNT_ID || { echo "Account-level deploys need DATABRICKS_ACCOUNT_ID in .env -> run the manage-auth skill." >&2; exit 1; }
 
-ACCOUNT_ID="$(tfvar databricks_account_id)"
-ACCOUNT_PROFILE="$(tfvar databricks_account_profile)"
-[ -z "$ACCOUNT_PROFILE" ] && ACCOUNT_PROFILE="ACCOUNT"
-
+ACCOUNT_ID="$(grep -hE '^databricks_account_id' "$INFRA_DIR/account.auto.tfvars" 2>/dev/null \
+  | head -1 | sed -E 's/^databricks_account_id[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/')"
 if [ -z "$ACCOUNT_ID" ]; then
   echo "databricks_account_id is not set in account.auto.tfvars -> get it from the Account Console (top right) and set it first." >&2
   exit 1
 fi
+auth_check_account_id "$ACCOUNT_ID" || exit 1
 
-echo "== Checking account-level Databricks authentication (profile: $ACCOUNT_PROFILE) =="
-PROFILES_JSON="$(databricks auth profiles -o json 2>/dev/null || true)"
-ALREADY_VALID="$(echo "$PROFILES_JSON" | grep -A3 "\"name\": *\"$ACCOUNT_PROFILE\"" | grep -o '"valid": *true' || true)"
-
-if [ -n "$ALREADY_VALID" ]; then
-  echo "Already authenticated."
-else
-  echo "Not authenticated. Opening browser for account-level OAuth login..."
-  echo "(This must be done by an ACCOUNT ADMIN, not just a workspace admin/user.)"
-  if ! databricks auth login --host "https://accounts.cloud.databricks.com" --account-id "$ACCOUNT_ID" --profile "$ACCOUNT_PROFILE"; then
-    echo "Account-level login failed or was cancelled." >&2
-    exit 1
-  fi
-fi
+echo "== Checking authentication: AWS, Databricks account and workspace =="
+echo "(Account-level operations need an ACCOUNT ADMIN, not just a workspace admin/user.)"
+auth_ensure aws databricks || exit 1
+auth_terraform_vars || exit 1
 
 # Check every workspace's root_bucket (workspaces.auto.tfvars can define more than one).
 BUCKETS="$(grep -oE 'root_bucket[[:space:]]*=[[:space:]]*"[^"]+"' "$INFRA_DIR/workspaces.auto.tfvars" 2>/dev/null \

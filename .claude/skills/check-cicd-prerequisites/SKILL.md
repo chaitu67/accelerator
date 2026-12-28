@@ -97,7 +97,7 @@ Each `[MISSING]` line names the fix:
 
 - Base Terraform prerequisites missing → run `check-prerequisites` (it names the specific sub-fix).
 - `gh` not installed → run `setup-local-env`.
-- `gh` not authenticated → `gh auth login` (interactive; the check prints this, doesn't run it).
+- `gh` not authenticated (or `.env` missing) → run `manage-auth` (`auth.sh login github`, browser).
 - Local backend still in use → run `setup-remote-backend`.
 - OIDC provider/role missing → run `configure-github-oidc`.
 - Repo variables/secrets missing → run `configure-github-oidc` (variables); it also prints the

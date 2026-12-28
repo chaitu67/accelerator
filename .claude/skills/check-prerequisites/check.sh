@@ -62,48 +62,32 @@ if command -v terraform >/dev/null 2>&1; then
 fi
 
 echo
-echo "== 4. AWS credentials =="
-# Legacy resolution until this script reads .env (docs/plans/auth-framework.md, PR 2): $AWS_PROFILE, else aws_profile in terraform.tfvars (what
-# Terraform's AWS provider uses), else default. Checking the ambient profile instead could pass
-# while Terraform fails.
-AWS_PROFILE_NAME="${AWS_PROFILE:-}"
-if [ -z "$AWS_PROFILE_NAME" ] && [ -f "$INFRA_DIR/terraform.tfvars" ]; then
-  AWS_PROFILE_NAME="$(grep -E '^aws_profile' "$INFRA_DIR/terraform.tfvars" 2>/dev/null | sed -E 's/^aws_profile[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/')"
-fi
-[ -z "$AWS_PROFILE_NAME" ] && AWS_PROFILE_NAME="default"
-if command -v aws >/dev/null 2>&1; then
-  if IDENTITY="$(aws sts get-caller-identity --profile "$AWS_PROFILE_NAME" --output json 2>/dev/null)"; then
-    ACCOUNT="$(echo "$IDENTITY" | grep -oE '"Account": *"[0-9]+"' | grep -oE '[0-9]+')"
-    ARN="$(echo "$IDENTITY" | grep -oE '"Arn": *"[^"]+"' | cut -d'"' -f4)"
-    ok "authenticated as $ARN (account $ACCOUNT, profile $AWS_PROFILE_NAME)"
-  else
-    bad "'aws sts get-caller-identity --profile $AWS_PROFILE_NAME' failed -> run the manage-auth skill"
-  fi
+echo "== 4. accelerator/.env =="
+# All local auth comes from accelerator/.env (docs/auth-standard.md). Same loader every script uses.
+# shellcheck source=../../../scripts/lib/env.sh
+. "$ACCELERATOR_ROOT/scripts/lib/env.sh"
+MANAGE_AUTH="$ACCELERATOR_ROOT/.claude/skills/manage-auth/auth.sh"
+if ENV_ERR="$(load_env 2>&1 >/dev/null)" && [ -f "${ACCELERATOR_ENV_FILE:-$ACCELERATOR_ROOT/.env}" ]; then
+  ok "loaded (gitignored, mode 600)"
+  ENV_OK=1
 else
-  warn "aws CLI not installed, skipping credential check (see CLI tools above)"
+  bad "${ENV_ERR:-.env not loadable} -> run the manage-auth skill"
+  ENV_OK=0
 fi
 
 echo
-echo "== 5. Databricks credentials =="
-if command -v databricks >/dev/null 2>&1; then
-  if databricks current-user me >/dev/null 2>&1; then
-    ok "authenticated ($(databricks current-user me 2>/dev/null | grep -oE '"userName": *"[^"]+"' | cut -d'"' -f4))"
-  else
-    bad "not authenticated ('databricks current-user me' failed) -> run the manage-auth skill"
-  fi
+echo "== 5. AWS and Databricks credentials (from .env) =="
+if [ "$ENV_OK" -eq 1 ]; then
+  for p in aws databricks; do
+    if OUT="$(bash "$MANAGE_AUTH" check "$p" 2>&1)"; then
+      ok "$p: $(echo "$OUT" | grep -vE '^==|^  ok$' | sed -E 's/^ +//' | paste -sd ';' - | sed 's/;/; /g')"
+    else
+      bad "$p not authenticated -> run the manage-auth skill (bash $MANAGE_AUTH login $p)"
+      echo "$OUT" | grep -E 'warn|no SSO|missing|not authenticated|rejected' | sed 's/^/         /'
+    fi
+  done
 else
-  warn "databricks CLI not installed, skipping live auth check (see CLI tools above)"
-  if [ -n "${DATABRICKS_HOST:-}" ] && [ -n "${DATABRICKS_TOKEN:-}" ]; then
-    ok "DATABRICKS_HOST / DATABRICKS_TOKEN env vars set (host: $DATABRICKS_HOST)"
-  elif [ -n "${TF_VAR_databricks_host:-}" ] && [ -n "${TF_VAR_databricks_token:-}" ]; then
-    ok "TF_VAR_databricks_host / TF_VAR_databricks_token env vars set (host: $TF_VAR_databricks_host)"
-  elif [ -f "$HOME/.databrickscfg" ]; then
-    ok "found $HOME/.databrickscfg (from 'databricks configure') -- confirm it has the profile/token this deployment needs"
-  elif [ -f "$INFRA_DIR/terraform.tfvars" ] && grep -q '^databricks_host' "$INFRA_DIR/terraform.tfvars" 2>/dev/null; then
-    ok "databricks_host set in $INFRA_DIR/terraform.tfvars -- confirm databricks_token is supplied via TF_VAR_databricks_token, not committed to this file"
-  else
-    bad "no Databricks host/token found -> run the manage-auth skill"
-  fi
+  warn "skipping credential checks until .env loads"
 fi
 
 echo
@@ -111,7 +95,7 @@ echo "== 6. terraform.tfvars =="
 if [ -f "$INFRA_DIR/terraform.tfvars" ]; then
   ok "found $INFRA_DIR/terraform.tfvars"
 elif [ -d "$INFRA_DIR" ]; then
-  warn "no terraform.tfvars yet -> copy $INFRA_DIR/terraform.tfvars.example to terraform.tfvars and fill in aws_region/aws_profile/databricks_host (it's gitignored)"
+  ok "no terraform.tfvars (optional: auth profiles come from .env; set aws_region here only to override the default)"
 fi
 
 echo

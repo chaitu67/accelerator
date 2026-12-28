@@ -51,7 +51,8 @@ whose one secret the user sets themselves.
 - **Databricks workspace URL** (`databricks_host`, e.g. `https://<workspace>.cloud.databricks.com`)
   — `terraform.tfvars` is gitignored (per `scaffold-infrastructure`), so CI has no local file to
   read it from; it is recorded as a **repo variable** in Step 4. Not a secret — a workspace URL
-  alone grants no access. Default: `~/.databrickscfg` usually has it under the profile used locally.
+  alone grants no access. Default: `DATABRICKS_WORKSPACE_HOST` from `accelerator/.env`, which the
+  scripts use when the argument is omitted; confirm it is the workspace CI should target.
 - **Databricks CI credential type** — default **federated** unless the user has a specific reason
   (e.g. no account-admin access available to whoever is running this skill):
   - **Federated / Workload Identity (recommended)**: no secret at all. Requires an account admin
