@@ -17,11 +17,14 @@ REPO_SLUG="${1:-}"
 . "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
 auth_init
 # Defaults to the workspace .env targets.
+# "-" (or no host anywhere) means no workspace exists yet: DATABRICKS_HOST is left unset and set
+# later by re-running this script with the first workspace's URL.
 DATABRICKS_HOST="${2:-${DATABRICKS_WORKSPACE_HOST:-}}"
+[ "$DATABRICKS_HOST" = "-" ] && DATABRICKS_HOST=""
 CRED_TYPE="${3:-}" # "pat", "service-principal" (client secret), or "federated"; if omitted, prints all
 
-if [ -z "$REPO_SLUG" ] || [ -z "$DATABRICKS_HOST" ]; then
-  echo "Usage: setup-secrets.sh <owner/repo> <databricks-host> [pat|service-principal|federated]" >&2
+if [ -z "$REPO_SLUG" ]; then
+  echo "Usage: setup-secrets.sh <owner/repo> [databricks-host|-] [pat|service-principal|federated]" >&2
   exit 1
 fi
 
@@ -52,8 +55,13 @@ gh variable set AWS_ROLE_TO_ASSUME --repo "$REPO_SLUG" --body "$ROLE_ARN"
 echo "  AWS_ROLE_TO_ASSUME = $ROLE_ARN"
 gh variable set AWS_REGION --repo "$REPO_SLUG" --body "$REGION"
 echo "  AWS_REGION = $REGION"
-gh variable set DATABRICKS_HOST --repo "$REPO_SLUG" --body "$DATABRICKS_HOST"
-echo "  DATABRICKS_HOST = $DATABRICKS_HOST"
+if [ -n "$DATABRICKS_HOST" ]; then
+  gh variable set DATABRICKS_HOST --repo "$REPO_SLUG" --body "$DATABRICKS_HOST"
+  echo "  DATABRICKS_HOST = $DATABRICKS_HOST"
+else
+  echo "  DATABRICKS_HOST   not set (no workspace yet). After the first workspace is RUNNING, run:"
+  echo "    setup-secrets.sh $REPO_SLUG <workspace-url> federated"
+fi
 
 echo
 echo "== Databricks CI credential (secret -- run this yourself, not via this script) =="
@@ -78,7 +86,7 @@ EOF
 print_federated() {
   cat <<EOF
 Federated (Workload Identity, no secret) path: already handled by
-  setup-databricks-federation.sh $REPO_SLUG $DATABRICKS_HOST -- nothing more to run here.
+  setup-databricks-federation.sh $REPO_SLUG ${DATABRICKS_HOST:--} -- nothing more to run here.
   It creates the account-level service principal, its federation policies, and sets
   DATABRICKS_CLIENT_ID as a repo variable itself. No gh secret set needed for Databricks at all.
 EOF

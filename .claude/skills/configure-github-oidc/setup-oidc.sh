@@ -215,6 +215,9 @@ print(json.dumps(stmts))
 ")"
 fi
 
+# Destroy needs more than create: iam:ListInstanceProfilesForRole (role delete),
+# s3:DeleteObject/DeleteObjectVersion (emptying a versioned bucket) and s3:DeleteBucketPolicy.
+# Without them the apply that removes a workspace or catalog fails half way.
 INFRA_STATEMENTS='[
   {
     "Sid": "WorkspaceCrossAccountIamRole",
@@ -222,7 +225,7 @@ INFRA_STATEMENTS='[
     "Action": [
       "iam:CreateRole", "iam:GetRole", "iam:DeleteRole", "iam:TagRole",
       "iam:PutRolePolicy", "iam:GetRolePolicy", "iam:DeleteRolePolicy", "iam:ListRolePolicies",
-      "iam:ListAttachedRolePolicies"
+      "iam:ListAttachedRolePolicies", "iam:ListInstanceProfilesForRole"
     ],
     "Resource": "arn:aws:iam::*:role/databricks-*"
   },
@@ -230,7 +233,7 @@ INFRA_STATEMENTS='[
     "Sid": "WorkspaceRootBucket",
     "Effect": "Allow",
     "Action": [
-      "s3:CreateBucket", "s3:DeleteBucket", "s3:PutBucketPolicy",
+      "s3:CreateBucket", "s3:DeleteBucket", "s3:PutBucketPolicy", "s3:DeleteBucketPolicy",
       "s3:PutBucketPublicAccessBlock", "s3:PutBucketVersioning", "s3:PutEncryptionConfiguration"
     ],
     "Resource": "arn:aws:s3:::*dbfs-root*"
@@ -238,14 +241,14 @@ INFRA_STATEMENTS='[
   {
     "Sid": "WorkspaceRootBucketRead",
     "Effect": "Allow",
-    "Action": ["s3:Get*", "s3:List*"],
+    "Action": ["s3:Get*", "s3:List*", "s3:DeleteObject", "s3:DeleteObjectVersion"],
     "Resource": ["arn:aws:s3:::*dbfs-root*", "arn:aws:s3:::*dbfs-root*/*"]
   },
   {
     "Sid": "CatalogStorageBucket",
     "Effect": "Allow",
     "Action": [
-      "s3:CreateBucket", "s3:DeleteBucket", "s3:PutBucketPolicy",
+      "s3:CreateBucket", "s3:DeleteBucket", "s3:PutBucketPolicy", "s3:DeleteBucketPolicy",
       "s3:PutBucketPublicAccessBlock", "s3:PutBucketVersioning", "s3:PutEncryptionConfiguration"
     ],
     "Resource": "arn:aws:s3:::*uc-storage*"
@@ -253,7 +256,7 @@ INFRA_STATEMENTS='[
   {
     "Sid": "CatalogStorageBucketRead",
     "Effect": "Allow",
-    "Action": ["s3:Get*", "s3:List*"],
+    "Action": ["s3:Get*", "s3:List*", "s3:DeleteObject", "s3:DeleteObjectVersion"],
     "Resource": ["arn:aws:s3:::*uc-storage*", "arn:aws:s3:::*uc-storage*/*"]
   }
 ]'
