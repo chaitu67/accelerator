@@ -64,6 +64,12 @@ fi
 echo "done."
 
 echo
+# Local auth comes from accelerator/.env (docs/auth-standard.md).
+# shellcheck source=../../../scripts/lib/auth.sh
+. "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
+auth_init
+auth_ensure aws
+
 echo "== terraform init -migrate-state =="
 echo "This will prompt to confirm copying existing local state into the new backend --"
 echo "review the output below before answering."

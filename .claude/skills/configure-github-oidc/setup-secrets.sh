@@ -11,7 +11,12 @@ WORKSPACE_ROOT="$(dirname "$ACCELERATOR_ROOT")"
 INFRA_DIR="$WORKSPACE_ROOT/databricks/infrastructure"
 
 REPO_SLUG="${1:-}"
-DATABRICKS_HOST="${2:-}"
+# Local auth comes from accelerator/.env (docs/auth-standard.md).
+# shellcheck source=../../../scripts/lib/auth.sh
+. "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
+auth_init
+# Defaults to the workspace .env targets.
+DATABRICKS_HOST="${2:-${DATABRICKS_WORKSPACE_HOST:-}}"
 CRED_TYPE="${3:-}" # "pat", "service-principal" (client secret), or "federated"; if omitted, prints all
 
 if [ -z "$REPO_SLUG" ] || [ -z "$DATABRICKS_HOST" ]; then
@@ -23,10 +28,7 @@ if ! command -v gh >/dev/null 2>&1; then
   echo "gh CLI not installed -> run the setup-local-env skill first." >&2
   exit 1
 fi
-if ! gh auth status >/dev/null 2>&1; then
-  echo "gh not authenticated -> run 'gh auth login' in your own terminal first." >&2
-  exit 1
-fi
+auth_ensure github
 
 ROLE_NAME="github-actions-$(basename "$REPO_SLUG")-terraform"
 ROLE_ARN="$(aws iam get-role --role-name "$ROLE_NAME" --query 'Role.Arn' --output text 2>/dev/null || true)"

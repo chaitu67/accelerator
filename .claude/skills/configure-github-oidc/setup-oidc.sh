@@ -25,6 +25,12 @@ if ! command -v aws >/dev/null 2>&1; then
   exit 1
 fi
 
+# Local auth comes from accelerator/.env (docs/auth-standard.md).
+# shellcheck source=../../../scripts/lib/auth.sh
+. "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
+auth_init
+auth_ensure aws github
+
 ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
 ROLE_NAME="github-actions-$(basename "$REPO_SLUG")-terraform"
 OIDC_HOST="token.actions.githubusercontent.com"
@@ -71,7 +77,7 @@ echo "== IAM role: $ROLE_NAME (trusts only repo:$REPO_SLUG, pull_request or envi
 # etc.), that subject needs to be added here explicitly -- it will otherwise
 # fail auth the same way a typo'd repo slug would, with the CloudTrail
 # diagnostic approach above being how to confirm the real subject to add.
-if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+if command -v gh >/dev/null 2>&1; then
   OWNER_NAME="${REPO_SLUG%%/*}"
   REPO_NAME_ONLY="${REPO_SLUG##*/}"
   OWNER_ID="$(gh api "users/$OWNER_NAME" --jq .id 2>/dev/null || gh api "orgs/$OWNER_NAME" --jq .id 2>/dev/null || true)"

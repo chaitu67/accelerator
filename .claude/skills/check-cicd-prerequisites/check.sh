@@ -11,6 +11,11 @@ WORKSPACE_ROOT="$(dirname "$ACCELERATOR_ROOT")"
 DATABRICKS_REPO="$WORKSPACE_ROOT/databricks"
 INFRA_DIR="$DATABRICKS_REPO/infrastructure"
 WORKFLOWS_DIR="$DATABRICKS_REPO/.github/workflows"
+# Local auth comes from accelerator/.env (docs/auth-standard.md).
+# shellcheck source=../../../scripts/lib/auth.sh
+. "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
+ENV_LOADED=0
+load_env 2>/dev/null && ENV_LOADED=1
 
 FAIL=0
 ok()   { echo "  [OK]   $1"; }
@@ -54,10 +59,12 @@ fi
 echo
 echo "== 3. GitHub CLI (gh) =="
 if command -v gh >/dev/null 2>&1; then
-  if gh auth status >/dev/null 2>&1; then
-    ok "gh installed and authenticated ($(gh auth status 2>&1 | grep -oE 'account [^ ]+' | head -1))"
+  if [ "$ENV_LOADED" -eq 1 ] && GH_OUT="$(bash "$MANAGE_AUTH" check github 2>&1)"; then
+    GH_OK=1
+    ok "gh authenticated from .env:$(echo "$GH_OUT" | grep -vE '^==|^  ok$' | sed -E 's/^ +/ /')"
   else
-    bad "gh installed but not authenticated -> run 'gh auth login' in your own terminal"
+    GH_OK=0
+    bad "gh not authenticated (or accelerator/.env not loadable) -> run the manage-auth skill (bash $MANAGE_AUTH login github)"
   fi
 else
   bad "gh CLI not on PATH -> run the setup-local-env skill"
@@ -117,7 +124,7 @@ fi
 
 echo
 echo "== 6. GitHub repo variables/secrets =="
-if command -v gh >/dev/null 2>&1 && [ -n "$REPO_SLUG" ] && gh auth status >/dev/null 2>&1; then
+if command -v gh >/dev/null 2>&1 && [ -n "$REPO_SLUG" ] && [ "${GH_OK:-0}" -eq 1 ]; then
   VARS="$(gh variable list --repo "$REPO_SLUG" 2>/dev/null | awk '{print $1}')"
   for v in AWS_ROLE_TO_ASSUME AWS_REGION DATABRICKS_HOST; do
     if grep -qx "$v" <<<"$VARS"; then

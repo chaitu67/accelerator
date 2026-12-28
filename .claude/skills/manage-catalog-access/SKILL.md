@@ -72,8 +72,7 @@ grants later (or the reverse, if the group exists).
 - `databricks/infrastructure/account.auto.tfvars` — `databricks_account_id`, reused.
 - `databricks/infrastructure/catalogs.auto.tfvars` — catalogs and their `schemas`.
 - `databricks/infrastructure/groups.auto.tfvars`, `catalog_access.auto.tfvars` — existing entries.
-- `databricks/infrastructure/terraform.tfvars` (gitignored) — `databricks_profile`,
-  `databricks_account_profile`.
+- `accelerator/.env` — the workspace and account profiles `deploy.sh` hands to Terraform.
 
 ### From upstream skills
 

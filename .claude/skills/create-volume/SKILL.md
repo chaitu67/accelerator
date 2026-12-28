@@ -70,8 +70,7 @@ Ask before touching any file.
 
 - `databricks/infrastructure/catalogs.auto.tfvars` — catalogs and their `schemas`.
 - `databricks/infrastructure/volumes.auto.tfvars` — existing volume entries.
-- `databricks/infrastructure/terraform.tfvars` (gitignored) — `databricks_profile` for the default
-  provider.
+- `accelerator/.env` — the workspace profile and host `deploy.sh` hands to the default provider.
 
 ### From upstream skills
 

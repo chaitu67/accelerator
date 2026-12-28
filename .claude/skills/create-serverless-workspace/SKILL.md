@@ -65,13 +65,14 @@ Use `AskUserQuestion` for the ones with real tradeoffs.
 - **Databricks account ID** — from the Account Console (top right). Always confirm explicitly,
   even when discoverable: a workspace under the wrong account is a real, costly mistake. Needed
   once; shared with classic workspaces.
-- **`databricks_account_profile`** — local Databricks CLI profile for account-level auth. Default
-  `ACCOUNT`.
+- **Local account login** — `DATABRICKS_ACCOUNT_ID` and `DATABRICKS_ACCOUNT_PROFILE` (default
+  `ACCOUNT`) in `accelerator/.env`, set and logged in through `manage-auth`. `deploy.sh` refuses
+  to run if `.env`'s account ID differs from `account.auto.tfvars`.
 
 ### From the repo
 
-- `databricks/infrastructure/terraform.tfvars` (gitignored) — existing `aws_region`; holds
-  `databricks_account_profile`.
+- `databricks/infrastructure/terraform.tfvars` (gitignored, optional) — existing `aws_region`.
+- `accelerator/.env` — the account and workspace profiles `deploy.sh` hands to Terraform.
 - `databricks/infrastructure/serverless_workspaces.auto.tfvars` (committed) — existing entries.
 - `databricks/infrastructure/account.auto.tfvars` (committed) — `databricks_account_id`, if set.
 - `databricks/infrastructure/backend.tf` — must already point at the S3 backend.
@@ -120,7 +121,7 @@ header comment like the other `*.auto.tfvars` files). Fields: `workspace_name`, 
 in every plan.
 
 First time only, write `databricks_account_id` into `databricks/infrastructure/account.auto.tfvars`
-(committed). `databricks_account_profile` stays in the gitignored `terraform.tfvars`.
+(committed). Local auth (profiles) lives in `accelerator/.env`, not in any tfvars file.
 
 ### Step 2: Scaffold the module
 

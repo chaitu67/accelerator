@@ -59,7 +59,23 @@ collide with a profile or another credential: Databricks uses `DATABRICKS_WORKSP
 Adding a provider: copy `_template.sh`, implement it, add its keys to `.env.example`, run
 `auth.sh example-check` (also run in CI).
 
-## 4. Rules
+## 4. Consumer scripts
+
+Skill scripts that need an identity source `scripts/lib/auth.sh` (which sources `env.sh`):
+
+| Function | Does |
+|---|---|
+| `auth_init` | loads `.env`; fails pointing at `manage-auth` |
+| `auth_ensure P...` | `manage-auth check P`, else `login P` (browser for sso) |
+| `auth_check_account_id ID` | `.env`'s `DATABRICKS_ACCOUNT_ID` must equal the repo's account |
+| `auth_terraform_vars` | hands `.env` profiles/host to `terraform plan` as `-var` flags via `TF_CLI_ARGS_plan` |
+
+`-var` is used, not `TF_VAR_*`, because Terraform lets `terraform.tfvars` override `TF_VAR_*`; a
+stale profile there would otherwise win. `terraform apply tfplan` reuses the plan's values. Only
+non-secret values travel as flags. Plain `aws` and `gh` calls need nothing more: `auth_init`
+exports the variables they read themselves (`AWS_PROFILE`, access keys, `GH_TOKEN`).
+
+## 5. Rules
 
 1. Scripts read credentials and auth settings only through `scripts/lib/env.sh`. No script reads
    `~/.aws/credentials` or `~/.databrickscfg` directly or hardcodes a profile name (adapters

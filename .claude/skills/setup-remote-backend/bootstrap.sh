@@ -20,6 +20,13 @@ if ! command -v aws >/dev/null 2>&1; then
   exit 1
 fi
 
+ACCELERATOR_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+# Local auth comes from accelerator/.env (docs/auth-standard.md).
+# shellcheck source=../../../scripts/lib/auth.sh
+. "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
+auth_init
+auth_ensure aws
+
 echo "== S3 state bucket: $BUCKET (region: $REGION) =="
 if aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
   echo "already exists -- reusing as-is."

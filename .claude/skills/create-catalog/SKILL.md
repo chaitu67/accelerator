@@ -65,8 +65,8 @@ Ask before touching any file; never guess.
 - `databricks/infrastructure/workspaces.auto.tfvars` — workspace slugs to choose from.
 - `databricks/infrastructure/account.auto.tfvars` — `databricks_account_id`, reused (from
   `create-workspace`), not re-gathered.
-- `databricks/infrastructure/terraform.tfvars` (gitignored) — `databricks_host`/`databricks_profile`
-  for the default provider.
+- `accelerator/.env` — `DATABRICKS_WORKSPACE_HOST`/`DATABRICKS_WORKSPACE_PROFILE`, handed to the
+  default provider by `deploy.sh` (via `scripts/lib/auth.sh`).
 - `databricks/infrastructure/catalogs.auto.tfvars` — existing catalog entries.
 
 ### From upstream skills
@@ -103,8 +103,8 @@ Same standing pattern as `create-workspace` (reusable module + `for_each` + comm
 `*.auto.tfvars`, no CI edits per instance), but **workspace-scoped, not account-scoped**.
 `create-workspace`'s resources use the `databricks.mws` aliased provider (operations against
 `accounts.cloud.databricks.com`). Catalogs, schemas, storage credentials, and external locations
-use the plain **default** `databricks` provider in `providers.tf` (configured by
-`databricks_host`/`databricks_profile` locally; in CI the workflows pass the `DATABRICKS_HOST`
+use the plain **default** `databricks` provider in `providers.tf` (configured locally by
+`databricks_host`/`databricks_profile`, which `deploy.sh` sets from `.env`; in CI the workflows pass the `DATABRICKS_HOST`
 repo variable as `TF_VAR_databricks_host`), because Unity Catalog's REST API operates against one workspace. So
 `modules/catalog` needs no `configuration_aliases` in its `versions.tf`, and the root `catalogs.tf`
 module call needs no `providers = {}` block.
@@ -117,12 +117,12 @@ whatever one workspace the default provider targets; there is no per-catalog wor
 1. Ask which workspace (see Inputs). Never treat it as answered just because the provider already
    targets *some* workspace.
 2. Get its real URL: `terraform output workspace_urls` (once applied) or the Account Console.
-3. Get the current provider target: locally
-   `databricks auth describe --profile <databricks_profile from terraform.tfvars>`; in CI the
-   `DATABRICKS_HOST` repo variable.
-4. If they differ, stop and ask: repoint the provider (`databricks auth login --profile <name>` +
-   `databricks_profile` in `terraform.tfvars`, and `gh variable set DATABRICKS_HOST` for CI), or
-   pick a workspace that already matches.
+3. Get the current provider target: locally `DATABRICKS_WORKSPACE_HOST` in `.env`
+   (`bash .claude/skills/manage-auth/auth.sh status databricks`); in CI the `DATABRICKS_HOST`
+   repo variable.
+4. If they differ, stop and ask: repoint locally with `manage-auth` (`auth.sh set
+   DATABRICKS_WORKSPACE_HOST …`, `set DATABRICKS_WORKSPACE_PROFILE …`, then `login databricks`)
+   and `gh variable set DATABRICKS_HOST` for CI, or pick a workspace that already matches.
 
 Catalogs in two different workspaces in the same state would need a manually added aliased
 `databricks` provider per workspace, because provider blocks cannot be generated with `for_each`
@@ -217,7 +217,7 @@ to Step 4.
 
 - `terraform output catalog_names`, `terraform output catalog_external_location_urls`, and
   `terraform output catalog_schema_full_names` show the new slug.
-- `databricks catalogs list --profile <databricks_profile>` against the confirmed workspace lists
+- `databricks catalogs list --profile <DATABRICKS_WORKSPACE_PROFILE from .env>` against the confirmed workspace lists
   the catalog.
 
 ## Rules
