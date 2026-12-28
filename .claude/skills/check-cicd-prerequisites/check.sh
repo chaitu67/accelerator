@@ -126,13 +126,18 @@ echo
 echo "== 6. GitHub repo variables/secrets =="
 if command -v gh >/dev/null 2>&1 && [ -n "$REPO_SLUG" ] && [ "${GH_OK:-0}" -eq 1 ]; then
   VARS="$(gh variable list --repo "$REPO_SLUG" 2>/dev/null | awk '{print $1}')"
-  for v in AWS_ROLE_TO_ASSUME AWS_REGION DATABRICKS_HOST; do
+  for v in AWS_ROLE_TO_ASSUME AWS_REGION; do
     if grep -qx "$v" <<<"$VARS"; then
       ok "repo variable set: $v"
     else
       bad "repo variable '$v' not set -> run configure-github-oidc"
     fi
   done
+  if grep -qx DATABRICKS_HOST <<<"$VARS"; then
+    ok "repo variable set: DATABRICKS_HOST"
+  else
+    warn "repo variable 'DATABRICKS_HOST' not set -- fine before the first workspace exists; afterwards run configure-github-oidc Step 6"
+  fi
 
   SECRETS="$(gh secret list --repo "$REPO_SLUG" 2>/dev/null | awk '{print $1}')"
   if grep -qx "DATABRICKS_CLIENT_ID" <<<"$VARS" && grep -qx "DATABRICKS_CLIENT_SECRET" <<<"$SECRETS"; then
@@ -157,6 +162,25 @@ for f in terraform-plan.yml terraform-apply.yml; do
     bad "$f not found -> run create-cicd-workflows"
   fi
 done
+
+echo
+echo "== 8. GitHub guard rails (apply approval gate, branch protection) =="
+if command -v gh >/dev/null 2>&1 && [ -n "$REPO_SLUG" ] && [ "${GH_OK:-0}" -eq 1 ]; then
+  REVIEWERS="$(gh api "repos/$REPO_SLUG/environments/production" \
+    --jq '[.protection_rules[]? | select(.type=="required_reviewers") | .reviewers[].reviewer.login] | join(",")' 2>/dev/null || true)"
+  if [ -n "$REVIEWERS" ]; then
+    ok "environment 'production' requires a reviewer: $REVIEWERS"
+  else
+    bad "environment 'production' missing or has no required reviewer -> run configure-github-repo"
+  fi
+  if gh api "repos/$REPO_SLUG/branches/main/protection" >/dev/null 2>&1; then
+    ok "main is protected"
+  else
+    bad "main has no branch protection -> run configure-github-repo"
+  fi
+else
+  warn "can't check GitHub guard rails without gh authenticated and a resolved repo slug"
+fi
 
 echo
 if [ "$FAIL" -eq 0 ]; then

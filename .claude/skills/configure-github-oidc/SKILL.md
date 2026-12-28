@@ -53,6 +53,11 @@ whose one secret the user sets themselves.
   read it from; it is recorded as a **repo variable** in Step 4. Not a secret — a workspace URL
   alone grants no access. Default: `DATABRICKS_WORKSPACE_HOST` from `accelerator/.env`, which the
   scripts use when the argument is omitted; confirm it is the workspace CI should target.
+  **Optional before the first workspace exists**: pass `-` and CI is set up account-level only;
+  Step 6 connects it once the first workspace is RUNNING.
+- **Grant the CI service principal account admin?** (federated only) — needed for CI to create
+  workspaces, account groups and other account-level resources. It is a broad role; ask, and
+  pass `--grant-account-admin` only on an explicit yes.
 - **Databricks CI credential type** — default **federated** unless the user has a specific reason
   (e.g. no account-admin access available to whoever is running this skill):
   - **Federated / Workload Identity (recommended)**: no secret at all. Requires an account admin
@@ -94,6 +99,7 @@ Copy this checklist and tick it off as you go:
 - [ ] Step 3: Set up Databricks Workload Identity Federation (if federated)
 - [ ] Step 4: Set repo variables and hand off any secret
 - [ ] Step 5: Validate
+- [ ] Step 6: Connect CI to the first workspace (later, once it exists)
 ```
 
 Always in this order.
@@ -134,7 +140,7 @@ Idempotent:
 Skip if Step 1 chose PAT or M2M. Execute:
 
 ```
-bash ${CLAUDE_SKILL_DIR}/setup-databricks-federation.sh <owner/repo> <databricks-host> [environment-name] [account-profile]
+bash ${CLAUDE_SKILL_DIR}/setup-databricks-federation.sh <owner/repo> <databricks-host|-> [environment-name] [account-profile] [--grant-account-admin] [--assign-workspace]
 ```
 
 Idempotent. Requires the local `ACCOUNT` Databricks CLI profile to be authenticated (an account
@@ -143,10 +149,15 @@ as `create-workspace`'s `deploy.sh` does for workspace creation):
 
 1. Creates an account-level service principal named `github-actions-<repo-name>-terraform` if it
    doesn't already exist (matched by display name).
-2. Assigns it to the target workspace with `USER` permission (the minimal grant — if the
-   Terraform-managed resources need more, e.g. catalog or cluster-policy access, grant that
-   manually in the workspace; the script deliberately doesn't guess a broader scope).
-3. Creates **two** federation policies on that service principal (skipped if a matching one
+2. Reports whether it has the `account_admin` role, and grants it only with
+   `--grant-account-admin` (after the user's explicit yes in Step 1).
+3. Workspace access: Terraform-managed workspaces get the service principal through their
+   `admin_service_principals` entry (its application ID), so by default the script assigns
+   nothing. `--assign-workspace` assigns it to the target workspace with `USER` permission (the
+   minimal grant — if the Terraform-managed resources need more, e.g. catalog or cluster-policy
+   access, grant that manually in the workspace; the script deliberately doesn't guess a broader
+   scope) for a workspace Terraform does not manage. With no host (`-`) this is skipped.
+4. Creates **two** federation policies on that service principal (skipped if a matching one
    already exists, checked by subject):
    - `repo:<owner>/<repo>:pull_request` — for `terraform-plan.yml`, which runs on PRs outside any
      GitHub Environment.
@@ -156,7 +167,7 @@ as `create-workspace`'s `deploy.sh` does for workspace creation):
    Both use issuer `https://token.actions.githubusercontent.com` and audience
    `https://github.com/<owner>` (GitHub's default OIDC token audience — matches what a workflow's
    ID token presents without extra configuration).
-4. Sets `DATABRICKS_CLIENT_ID` as a GitHub repo variable (the service principal's application
+5. Sets `DATABRICKS_CLIENT_ID` as a GitHub repo variable (the service principal's application
    ID — **not secret**, it grants no access without a matching federation policy).
 
 No `gh secret set` is needed for Databricks on this path.
@@ -166,12 +177,12 @@ No `gh secret set` is needed for Databricks on this path.
 Execute:
 
 ```
-bash ${CLAUDE_SKILL_DIR}/setup-secrets.sh <owner/repo> <databricks-host> [pat|service-principal|federated]
+bash ${CLAUDE_SKILL_DIR}/setup-secrets.sh <owner/repo> <databricks-host|-> [pat|service-principal|federated]
 ```
 
 - Sets non-secret **repo variables** via `gh variable set`: `AWS_ROLE_TO_ASSUME` (the role ARN
-  from Step 2), `AWS_REGION`, and `DATABRICKS_HOST` (the workspace URL from Step 1). Plain
-  variables, visible in the Actions UI.
+  from Step 2), `AWS_REGION`, and `DATABRICKS_HOST` (the workspace URL from Step 1; left unset
+  when the host is `-`). Plain variables, visible in the Actions UI.
 - `federated`: done — Step 3 already set `DATABRICKS_CLIENT_ID`; no secret to hand off.
 - `pat` or `service-principal`: **prints the exact command** for the user to run in their own
   terminal (see the script's output for the exact `gh variable set`/`gh secret set` lines). The
@@ -182,6 +193,18 @@ bash ${CLAUDE_SKILL_DIR}/setup-secrets.sh <owner/repo> <databricks-host> [pat|se
 Re-run `check-cicd-prerequisites` to confirm the OIDC provider/role and repo variables/secrets are
 present (names only — values are never checked or displayed). If anything is `[MISSING]`, fix and
 return to the failing step. Then move on to `create-cicd-workflows`.
+
+### Step 6: Connect CI to the first workspace (later, once it exists)
+
+Run this only when Step 4 left `DATABRICKS_HOST` unset and the first workspace (with the CI
+service principal's application ID in its `admin_service_principals`) is RUNNING. Execute:
+
+```
+bash ${CLAUDE_SKILL_DIR}/setup-secrets.sh <owner/repo> <workspace-url> federated
+```
+
+Then set `DATABRICKS_WORKSPACE_HOST` in `.env` with `manage-auth/auth.sh set` so local runs target
+the same workspace, and re-run `check-cicd-prerequisites`.
 
 ## Outputs
 
@@ -213,8 +236,11 @@ return to the failing step. Then move on to `create-cicd-workflows`.
 - Confirm the AWS account (`aws sts get-caller-identity`), repo slug and workspace URL; never guess.
 - Scope the AWS trust policy to the specific `owner/repo`, and the Databricks federation policies
   tighter still — to the exact `pull_request` or `environment:<name>` subject.
-- Grant the AWS inline policy only what `infrastructure/`'s current resources need, and the
-  Databricks workspace assignment `USER`, not `ADMIN`.
+- Grant the AWS inline policy only what `infrastructure/`'s current resources need, including
+  what destroying them needs, and any script-made Databricks workspace assignment `USER`, not
+  `ADMIN` (workspace admin comes from Terraform's `admin_service_principals`).
+- Ask before granting the CI service principal `account_admin`; pass `--grant-account-admin`
+  only on an explicit yes.
 - Leave `terraform apply` to the pipeline: changes reach infrastructure only through a PR and CI.
 
 ### Never
@@ -226,6 +252,8 @@ return to the failing step. Then move on to `create-cicd-workflows`.
 - Never delete or narrow an existing OIDC provider, IAM role, service principal, or federation
   policy — only create what's missing and add policy statements ("never overwrite").
 - Never grant `AdministratorAccess` to the CI role.
+- Never assign the CI service principal to a Terraform-managed workspace by script; it would
+  conflict with that workspace's `admin_service_principals` resource.
 - Never use a real company's name in examples — the repos are public.
 
 ## Known issues

@@ -5,6 +5,14 @@
 # environment-gated apply runs). No Databricks secret is created or stored --
 # GitHub's own OIDC token is exchanged for a Databricks token at run time.
 #
+# Usage: setup-databricks-federation.sh <owner/repo> [workspace-host|-] [environment] [account-profile]
+#          [--grant-account-admin] [--assign-workspace]
+# The workspace host is optional: before the first workspace exists, CI only needs the
+# account-level pieces. --grant-account-admin gives the CI service principal the account_admin
+# role (needed to create workspaces and other account resources); run it only after the user
+# confirms. --assign-workspace adds the service principal to a workspace Terraform does not
+# manage; Terraform-managed workspaces get it through admin_service_principals instead.
+#
 # Requires account-level Databricks auth from accelerator/.env (DATABRICKS_ACCOUNT_ID and
 # DATABRICKS_ACCOUNT_PROFILE, logged in by an account admin via manage-auth) -- this is
 # account-admin territory, same as workspace creation.
@@ -17,15 +25,28 @@ ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
 . "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
 auth_init
 
+GRANT_ACCOUNT_ADMIN=0
+ASSIGN_WORKSPACE=0
+POSITIONAL=()
+for arg in "$@"; do
+  case "$arg" in
+    --grant-account-admin) GRANT_ACCOUNT_ADMIN=1 ;;
+    --assign-workspace) ASSIGN_WORKSPACE=1 ;;
+    *) POSITIONAL+=("$arg") ;;
+  esac
+done
+set -- "${POSITIONAL[@]+"${POSITIONAL[@]}"}"
+
 REPO_SLUG="${1:-}"
 # Not named DATABRICKS_HOST: the CLI reads that variable itself and it would collide with
 # --profile on every account-level call below.
 WORKSPACE_HOST="${2:-${DATABRICKS_WORKSPACE_HOST:-}}"
+[ "$WORKSPACE_HOST" = "-" ] && WORKSPACE_HOST=""
 ENVIRONMENT_NAME="${3:-production}"
 ACCOUNT_PROFILE="${4:-${DATABRICKS_ACCOUNT_PROFILE:-ACCOUNT}}"
 
-if [ -z "$REPO_SLUG" ] || [ -z "$WORKSPACE_HOST" ]; then
-  echo "Usage: setup-databricks-federation.sh <owner/repo> <databricks-host> [environment-name] [account-profile]" >&2
+if [ -z "$REPO_SLUG" ]; then
+  echo "Usage: setup-databricks-federation.sh <owner/repo> [workspace-host|-] [environment-name] [account-profile] [--grant-account-admin] [--assign-workspace]" >&2
   exit 1
 fi
 
@@ -89,28 +110,57 @@ else
 fi
 
 echo
-echo "== Workspace assignment =="
-# Resolve the numeric workspace ID from the account API (deployment_name is the host's first label).
-WS_DEPLOYMENT="${WORKSPACE_HOST#https://}"
-WS_DEPLOYMENT="${WS_DEPLOYMENT%%.*}"
-WORKSPACE_ID="$(databricks account workspaces list --profile "$ACCOUNT_PROFILE" -o json 2>/dev/null | python3 -c "
+echo "== Account admin role =="
+HAS_ADMIN="$(databricks account service-principals get "$SP_ID" --profile "$ACCOUNT_PROFILE" -o json 2>/dev/null \
+  | python3 -c "
+import json, sys
+roles = json.load(sys.stdin).get('roles') or []
+print('yes' if any(r.get('value') == 'account_admin' for r in roles) else 'no')
+" 2>/dev/null || echo unknown)"
+if [ "$HAS_ADMIN" = yes ]; then
+  echo "'$SP_DISPLAY_NAME' already has account_admin."
+elif [ "$GRANT_ACCOUNT_ADMIN" -eq 1 ]; then
+  databricks account service-principals patch "$SP_ID" --profile "$ACCOUNT_PROFILE" --json '{
+    "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+    "Operations": [{"op": "add", "path": "roles", "value": [{"value": "account_admin"}]}]
+  }' >/dev/null
+  echo "granted account_admin to '$SP_DISPLAY_NAME'."
+else
+  echo "'$SP_DISPLAY_NAME' is NOT account admin (status: $HAS_ADMIN). CI cannot create workspaces,"
+  echo "account groups or other account-level resources until it is. After the user confirms, re-run"
+  echo "with --grant-account-admin (or grant it in Account Console > User management > Service"
+  echo "principals > $SP_DISPLAY_NAME > Roles)."
+fi
+
+echo
+echo "== Workspace access =="
+if [ -z "$WORKSPACE_HOST" ]; then
+  echo "No workspace yet -- skipped. CI's first workspace comes from Terraform: put this service"
+  echo "principal's application ID ($SP_APP_ID) in that workspace's admin_service_principals"
+  echo "(create-serverless-workspace), then connect CI to it (configure-github-oidc, last step)."
+elif [ "$ASSIGN_WORKSPACE" -eq 0 ]; then
+  echo "Not assigning: Terraform-managed workspaces grant CI access through admin_service_principals"
+  echo "(application ID $SP_APP_ID). Pass --assign-workspace only for a workspace Terraform doesn't manage."
+else
+  # Resolve the numeric workspace ID from the account API (deployment_name is the host's first label).
+  WS_DEPLOYMENT="${WORKSPACE_HOST#https://}"
+  WS_DEPLOYMENT="${WS_DEPLOYMENT%%.*}"
+  WORKSPACE_ID="$(databricks account workspaces list --profile "$ACCOUNT_PROFILE" -o json 2>/dev/null | python3 -c "
 import json, sys
 for w in json.load(sys.stdin) or []:
     if w.get('deployment_name') == sys.argv[1]:
         print(w.get('workspace_id', ''))
         break
 " "$WS_DEPLOYMENT" 2>/dev/null || true)"
-if [ -z "$WORKSPACE_ID" ]; then
-  echo "Warning: could not resolve a numeric workspace_id for $WORKSPACE_HOST from the account's workspace list." >&2
-  echo "Skipping workspace assignment -- grant it manually: Account Console > Workspaces > "\
-       "<workspace> > Permissions > add '$SP_DISPLAY_NAME'." >&2
-else
-  databricks account workspace-assignment update "$WORKSPACE_ID" "$SP_ID" \
-    --profile "$ACCOUNT_PROFILE" --json '{"permissions": ["USER"]}' >/dev/null
-  echo "assigned '$SP_DISPLAY_NAME' to workspace $WORKSPACE_ID with USER permission."
-  echo "NOTE: USER is the minimal grant. If the Terraform-managed resources this pipeline will"
-  echo "manage need more (e.g. catalog/cluster-policy/admin-level access), grant that manually in"
-  echo "the workspace's admin console -- this script deliberately doesn't guess a broader scope."
+  if [ -z "$WORKSPACE_ID" ]; then
+    echo "Warning: could not resolve a numeric workspace_id for $WORKSPACE_HOST from the account's workspace list." >&2
+    echo "Skipping workspace assignment -- grant it manually: Account Console > Workspaces > "\
+         "<workspace> > Permissions > add '$SP_DISPLAY_NAME'." >&2
+  else
+    databricks account workspace-assignment update "$WORKSPACE_ID" "$SP_ID" \
+      --profile "$ACCOUNT_PROFILE" --json '{"permissions": ["USER"]}' >/dev/null
+    echo "assigned '$SP_DISPLAY_NAME' to workspace $WORKSPACE_ID with USER permission."
+  fi
 fi
 
 echo

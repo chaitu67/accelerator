@@ -87,9 +87,12 @@ missing. It checks, in order:
 6. **GitHub repo variables/secrets** — `AWS_ROLE_TO_ASSUME` and `AWS_REGION` set as repo
    variables; a Databricks credential (`DATABRICKS_TOKEN` or
    `DATABRICKS_CLIENT_ID`/`DATABRICKS_CLIENT_SECRET`) set (see Known issues for which is a
-   variable and which a secret).
+   variable and which a secret). `DATABRICKS_HOST` is a warning, not a gap, until the first
+   workspace exists.
 7. **Workflow files** — `.github/workflows/terraform-plan.yml` and
    `.github/workflows/terraform-apply.yml` present in the infra repo.
+8. **GitHub guard rails** — a `production` environment with a required reviewer, and branch
+   protection on `main`.
 
 ### Step 2: Route each gap to its fix
 
@@ -104,6 +107,8 @@ Each `[MISSING]` line names the fix:
   exact `gh secret set` command for the Databricks credential, since that step needs a human to
   supply the actual secret value.
 - Workflow files missing → run `create-cicd-workflows`.
+- `production` environment or `main` protection missing → run `configure-github-repo`.
+- `DATABRICKS_HOST` warning after the first workspace exists → `configure-github-oidc` Step 6.
 
 Run order for the fixes: `setup-remote-backend` / `configure-github-oidc` first, then
 `create-cicd-workflows` last — its workflow files assume the backend and OIDC role already exist.

@@ -46,7 +46,7 @@ skills:
     kind: bootstrap
     risk: writes-code
     requires: [setup-local-env]
-    required_by: [bootstrap-infra-repo]
+    required_by: [bootstrap-infra-repo, configure-github-repo]
     path: .claude/skills/manage-auth/SKILL.md
     description: "Authenticates every local tool (AWS, Databricks, GitHub, and providers added later) from one gitignored accelerator/.env, preferring browser SSO over keys. Use when credentials are missing or invalid, the user asks to log in, switch workspace or profile, fill .env, or add an integration's credentials. Not for CI auth (use configure-github-oidc)."
   - name: open-terraform-pr
@@ -81,6 +81,14 @@ skills:
     required_by: []
     path: .claude/skills/bootstrap-infra-repo/SKILL.md
     description: "Creates a new user's own infra repo on GitHub, records it in accelerator/.env, clones it, and fills it with the Terraform project and framework files so every later skill works against it. Use when a new user has no infra repo yet, or asks to create or bootstrap their infrastructure repo. Not for an infra repo that already exists (use clone-sibling-repos or scaffold-infrastructure)."
+  - name: configure-github-repo
+    layer: foundation
+    kind: bootstrap
+    risk: writes-infra
+    requires: [manage-auth]
+    required_by: []
+    path: .claude/skills/configure-github-repo/SKILL.md
+    description: "Sets the infra repo's GitHub guard rails: a production environment with a required reviewer in front of apply, branch protection on main, and branch cleanup after merge. Use when the CI/CD audit reports the production environment or branch protection missing, or the user asks to protect main or add the apply approval gate. Not for CI credentials (use configure-github-oidc)."
   - name: create-cicd-workflows
     layer: foundation
     kind: bootstrap
