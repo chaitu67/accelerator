@@ -61,17 +61,30 @@ for p in json.load(sys.stdin).get("profiles", []):
   fi
 }
 
+# Before the first workspace exists only the account is configured; at least one is required.
+_dbx_need_target() {
+  if [ -z "${DATABRICKS_WORKSPACE_HOST:-}" ] && [ -z "${DATABRICKS_ACCOUNT_ID:-}" ]; then
+    echo "  set DATABRICKS_ACCOUNT_ID (and, once a workspace exists, DATABRICKS_WORKSPACE_HOST) in .env" >&2
+    return 1
+  fi
+}
+
 databricks_check() {
   local rc=0 user n
+  _dbx_need_target || return 1
   if [ "$1" = sso ]; then
-    env_require DATABRICKS_WORKSPACE_HOST DATABRICKS_WORKSPACE_PROFILE || return 1
-    _dbx_profile_host_matches "$DATABRICKS_WORKSPACE_PROFILE" "$DATABRICKS_WORKSPACE_HOST" || rc=1
-    if user="$(_dbx current-user me -p "$DATABRICKS_WORKSPACE_PROFILE" -o json 2>/dev/null |
-      _json_username)" && [ -n "$user" ]; then
-      echo "  workspace: $user @ $DATABRICKS_WORKSPACE_HOST (profile $DATABRICKS_WORKSPACE_PROFILE)"
+    if [ -z "${DATABRICKS_WORKSPACE_HOST:-}" ]; then
+      echo "  workspace: none yet (DATABRICKS_WORKSPACE_HOST unset; fine before the first workspace)"
     else
-      echo "  workspace: not authenticated (profile $DATABRICKS_WORKSPACE_PROFILE)"
-      rc=1
+      env_require DATABRICKS_WORKSPACE_PROFILE || return 1
+      _dbx_profile_host_matches "$DATABRICKS_WORKSPACE_PROFILE" "$DATABRICKS_WORKSPACE_HOST" || rc=1
+      if user="$(_dbx current-user me -p "$DATABRICKS_WORKSPACE_PROFILE" -o json 2>/dev/null |
+        _json_username)" && [ -n "$user" ]; then
+        echo "  workspace: $user @ $DATABRICKS_WORKSPACE_HOST (profile $DATABRICKS_WORKSPACE_PROFILE)"
+      else
+        echo "  workspace: not authenticated (profile $DATABRICKS_WORKSPACE_PROFILE)"
+        rc=1
+      fi
     fi
     if [ -n "${DATABRICKS_ACCOUNT_ID:-}" ]; then
       env_require DATABRICKS_ACCOUNT_PROFILE || return 1
@@ -85,14 +98,18 @@ databricks_check() {
       fi
     fi
   else
-    env_require DATABRICKS_WORKSPACE_HOST DATABRICKS_WORKSPACE_TOKEN || return 1
-    if user="$(DATABRICKS_HOST="$DATABRICKS_WORKSPACE_HOST" DATABRICKS_TOKEN="$DATABRICKS_WORKSPACE_TOKEN" \
-      env -u DATABRICKS_CONFIG_PROFILE databricks current-user me -o json 2>/dev/null |
-      _json_username)" && [ -n "$user" ]; then
-      echo "  workspace: $user @ $DATABRICKS_WORKSPACE_HOST (token from .env)"
+    if [ -z "${DATABRICKS_WORKSPACE_HOST:-}" ]; then
+      echo "  workspace: none yet (DATABRICKS_WORKSPACE_HOST unset; fine before the first workspace)"
     else
-      echo "  workspace: token rejected"
-      rc=1
+      env_require DATABRICKS_WORKSPACE_TOKEN || return 1
+      if user="$(DATABRICKS_HOST="$DATABRICKS_WORKSPACE_HOST" DATABRICKS_TOKEN="$DATABRICKS_WORKSPACE_TOKEN" \
+        env -u DATABRICKS_CONFIG_PROFILE databricks current-user me -o json 2>/dev/null |
+        _json_username)" && [ -n "$user" ]; then
+        echo "  workspace: $user @ $DATABRICKS_WORKSPACE_HOST (token from .env)"
+      else
+        echo "  workspace: token rejected"
+        rc=1
+      fi
     fi
     if [ -n "${DATABRICKS_ACCOUNT_ID:-}" ]; then
       env_require DATABRICKS_ACCOUNT_CLIENT_ID DATABRICKS_ACCOUNT_CLIENT_SECRET || return 1
@@ -111,9 +128,12 @@ databricks_check() {
 }
 
 databricks_login_sso() {
-  env_require DATABRICKS_WORKSPACE_HOST DATABRICKS_WORKSPACE_PROFILE || return 1
-  echo "  opening the browser: workspace $DATABRICKS_WORKSPACE_HOST -> profile $DATABRICKS_WORKSPACE_PROFILE"
-  _dbx auth login --host "$DATABRICKS_WORKSPACE_HOST" --profile "$DATABRICKS_WORKSPACE_PROFILE" || return 1
+  _dbx_need_target || return 1
+  if [ -n "${DATABRICKS_WORKSPACE_HOST:-}" ]; then
+    env_require DATABRICKS_WORKSPACE_PROFILE || return 1
+    echo "  opening the browser: workspace $DATABRICKS_WORKSPACE_HOST -> profile $DATABRICKS_WORKSPACE_PROFILE"
+    _dbx auth login --host "$DATABRICKS_WORKSPACE_HOST" --profile "$DATABRICKS_WORKSPACE_PROFILE" || return 1
+  fi
   if [ -n "${DATABRICKS_ACCOUNT_ID:-}" ]; then
     env_require DATABRICKS_ACCOUNT_PROFILE || return 1
     echo "  opening the browser: account $DATABRICKS_ACCOUNT_ID -> profile $DATABRICKS_ACCOUNT_PROFILE"
@@ -123,7 +143,10 @@ databricks_login_sso() {
 }
 
 databricks_login_key() {
-  env_require DATABRICKS_WORKSPACE_HOST DATABRICKS_WORKSPACE_TOKEN || return 1
+  _dbx_need_target || return 1
+  if [ -n "${DATABRICKS_WORKSPACE_HOST:-}" ]; then
+    env_require DATABRICKS_WORKSPACE_TOKEN || return 1
+  fi
   if [ -n "${DATABRICKS_ACCOUNT_ID:-}" ]; then
     env_require DATABRICKS_ACCOUNT_CLIENT_ID DATABRICKS_ACCOUNT_CLIENT_SECRET
   fi
