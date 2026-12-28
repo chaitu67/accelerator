@@ -7,7 +7,7 @@
 #
 # Same as create-catalog's deploy.sh: no account-level Databricks OAuth
 # login -- volumes are workspace-scoped (Unity Catalog REST API on one
-# workspace), so ordinary workspace-level auth (authenticate-databricks)
+# workspace), so ordinary workspace-level auth (manage-auth)
 # is all that's needed.
 set -uo pipefail
 
@@ -46,7 +46,7 @@ WORKSPACE_PROFILE="$(grep -hE '^databricks_profile' "$INFRA_DIR/terraform.tfvars
 echo "== Checking workspace-level Databricks authentication (profile: $WORKSPACE_PROFILE) =="
 if ! databricks current-user me --profile "$WORKSPACE_PROFILE" >/dev/null 2>&1; then
   echo "Not authenticated (or the configured profile/host can't reach the target workspace)." >&2
-  echo "Run the authenticate-databricks skill, and confirm databricks_host/databricks_profile" >&2
+  echo "Run the manage-auth skill, and confirm databricks_host/databricks_profile" >&2
   echo "in terraform.tfvars actually point at the workspace you want these volumes created in." >&2
   exit 1
 fi

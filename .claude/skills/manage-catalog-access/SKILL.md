@@ -156,7 +156,7 @@ bash ${CLAUDE_SKILL_DIR}/deploy.sh plan
 
 It checks **both** auth scopes: account-level (if not logged in, runs
 `databricks auth login --host https://accounts.cloud.databricks.com ...` — an ACCOUNT ADMIN must
-do this) **and** ordinary workspace-level (`authenticate-databricks`), then runs `terraform init` +
+do this) **and** ordinary workspace-level (`manage-auth`), then runs `terraform init` +
 `plan -out=tfplan`.
 
 Show the plan to the user, with destroys called out. If plan fails, fix the entries and re-plan.

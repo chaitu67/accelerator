@@ -28,7 +28,7 @@ never recreates an existing venv, and never touches unrelated Homebrew formulas.
 ### Do not use when
 
 - The user wants the sibling repos checked out — use `clone-sibling-repos` instead.
-- The user wants cloud credentials configured — use `authenticate-aws` or `authenticate-databricks` instead.
+- The user wants cloud credentials configured — use `manage-auth` instead.
 
 ## Inputs
 

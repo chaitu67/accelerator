@@ -16,7 +16,7 @@ number-free names from `docs/skill-rename-map.tsv`.
 
 | Layer | Skills | Runs |
 |---|---|---|
-| foundation | clone-sibling-repos, setup-local-env, scaffold-infrastructure, check-prerequisites, authenticate-aws, authenticate-databricks, check-cicd-prerequisites, setup-remote-backend, configure-github-oidc, create-cicd-workflows, open-terraform-pr | Once per engagement; `open-terraform-pr` on every change after that |
+| foundation | clone-sibling-repos, setup-local-env, scaffold-infrastructure, check-prerequisites, manage-auth, check-cicd-prerequisites, setup-remote-backend, configure-github-oidc, create-cicd-workflows, open-terraform-pr | Once per engagement; `open-terraform-pr` on every change after that |
 | platform | create-workspace, create-catalog, manage-catalog-access, create-volume | Per resource, on the independent (non-pattern) path |
 | organization | manage-organization (router), discover-org-structure, map-org-pattern, build-pattern-module, plan-org-deployment, deploy-organization, discover/deploy-business-unit, discover/deploy-line-of-business, discover/deploy-environment-tier | Whole-org rollout, then day-two growth |
 | governance | scaffold-pr-security-scan, audit-repo-security, author-accelerator-skill | Anytime, any repo; no dependency on the other layers |
@@ -24,8 +24,7 @@ number-free names from `docs/skill-rename-map.tsv`.
 ## 2. Foundation: scaffold, then CI/CD, then the first real apply
 
 `clone-sibling-repos` and `setup-local-env` manage the accelerator's own environment.
-`scaffold-infrastructure` and `check-prerequisites` (with `authenticate-aws` and
-`authenticate-databricks` as its drill-downs) set up the Terraform project inside the sibling
+`scaffold-infrastructure` and `check-prerequisites` (with `manage-auth` as its drill-down) set up the Terraform project inside the sibling
 `databricks` repo and confirm it can run. They stop at "the project exists and terraform can run
 against it"; they create no real infrastructure.
 

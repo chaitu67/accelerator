@@ -1,0 +1,72 @@
+# Auth standard
+
+Every credential and auth setting the accelerator uses locally comes from one file:
+`accelerator/.env`. One skill, `manage-auth`, logs in to every provider through one adapter per
+provider. CI is out of scope: GitHub Actions authenticates with OIDC and has no `.env`.
+
+## 1. The file
+
+| File | Committed | Holds |
+|---|---|---|
+| `.env.example` | yes | every key, documented, no values |
+| `.env` | never (gitignored, mode 600) | the values |
+
+- Format: `KEY=VALUE`, one per line; `#` comments; optional `export `; optional quotes. An
+  unquoted value ends at ` #`.
+- Parsed, never executed (`scripts/lib/env.sh`): no `eval`, no expansion.
+- Empty means unset; blanks in `.env.example` never clear anything.
+- Locally `.env` wins over the shell, with a warning naming the key.
+- The loader refuses a `.env` that git tracks or that is not mode 600/400.
+
+## 2. Methods
+
+Every provider declares its methods in preference order. `sso` comes first wherever the tool has
+a browser login:
+
+| Method | How | What `.env` holds |
+|---|---|---|
+| `sso` | browser login; the tool caches the token itself | which profile/host/account to use |
+| `key` | static credential | the credential itself (secret) |
+
+Browser-login tokens stay in each tool's own cache; `.env` only selects them. `key` is used only
+where `sso` is not available.
+
+| Provider | sso | key |
+|---|---|---|
+| aws | IAM Identity Center, `aws sso login` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
+| databricks | `databricks auth login`, workspace and account | `DATABRICKS_WORKSPACE_TOKEN`; account service principal `DATABRICKS_ACCOUNT_CLIENT_ID/SECRET` |
+| github | `gh auth login --web` | `GH_TOKEN` |
+
+## 3. Adapter contract
+
+One file per provider: `.claude/skills/manage-auth/providers/<name>.sh`, sourced by `auth.sh`.
+Files starting with `_` are skipped (`_template.sh`). Functions, all prefixed `<name>_`:
+
+| Function | Returns |
+|---|---|
+| `methods` | methods, space-separated, preferred first |
+| `keys` | one `KEY kind` per line; kind `config` or `secret` |
+| `secrets_for M` | the secret keys method `M` uses |
+| `check M` | exit 0 if authenticated; prints the identity, never a secret |
+| `login_<method>` | one per method |
+
+A provider is active when `<NAME>_AUTH_METHOD` is set in `.env`. Its keys are prefixed with
+`<NAME>_` unless the tool already reads a standard variable that is safe to export globally
+(`AWS_PROFILE`, `GH_TOKEN`). Avoid names a tool reads on its own when exporting them would
+collide with a profile or another credential: Databricks uses `DATABRICKS_WORKSPACE_*` and
+`DATABRICKS_ACCOUNT_*`, never `DATABRICKS_HOST`/`DATABRICKS_TOKEN`, and callers map them per call.
+
+Adding a provider: copy `_template.sh`, implement it, add its keys to `.env.example`, run
+`auth.sh example-check` (also run in CI).
+
+## 4. Rules
+
+1. Scripts read credentials and auth settings only through `scripts/lib/env.sh`. No script reads
+   `~/.aws/credentials` or `~/.databrickscfg` directly or hardcodes a profile name (adapters
+   excepted: they own their tool's config).
+2. Secrets exist only in `.env`. Nothing writes a secret to `~/.aws/credentials`,
+   `~/.databrickscfg`, a tfvars file, or a log.
+3. Claude never reads `.env`: `.claude/settings.json` denies `Read(**/.env)` and `Edit(**/.env)`.
+   Claude writes non-secret keys with `auth.sh set`, which refuses secrets.
+4. Secrets never pass through chat. The user types them into `.env` in their own editor.
+5. CI keeps OIDC. Nothing in `.github/workflows` reads `.env`.

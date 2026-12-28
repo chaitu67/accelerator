@@ -2,3 +2,8 @@
 
 __pycache__/
 *.pyc
+
+# Local credentials: one file, never committed (docs/auth-standard.md)
+.env
+.env.*
+!.env.example

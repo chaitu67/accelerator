@@ -21,5 +21,5 @@ This is the recommended pattern on both sides:
 ## Why the AWS inline policy is scoped, not AdministratorAccess
 
 CI running unattended on every PR/push is a materially different risk profile than the one-time
-interactive `authenticate-aws` setup, where a broad policy is an acceptable workshop shortcut. The
+interactive `manage-auth` setup, where a broad policy is an acceptable workshop shortcut. The
 Databricks workspace assignment is similarly minimal (`USER`, not `ADMIN`) by default.
