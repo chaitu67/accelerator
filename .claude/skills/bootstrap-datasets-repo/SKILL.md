@@ -167,8 +167,8 @@ python3 scripts/check_template_drift.py
 
 - `accelerator/.env` — `DATASETS_REPO_URL` (not a secret).
 - The new repo: `databricks.yml`, `pyproject.toml`, `src/`, `scripts/`, `tests/`,
-  `.github/workflows/{validate,deploy}.yml`, `.github/CODEOWNERS`, `contracts/`, `resources/`,
-  `docs/`; committed.
+  `.github/workflows/{validate,deploy}.yml`, `.github/CODEOWNERS`, `datasets/` (one folder per
+  dataset, empty at first), `templates/dataset/`, `docs/`; committed.
 - `<infra-repo>/infrastructure/serverless_workspaces.auto.tfvars` — `user_service_principals`
   entry; committed through a PR.
 

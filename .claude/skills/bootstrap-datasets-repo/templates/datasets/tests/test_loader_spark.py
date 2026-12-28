@@ -34,10 +34,10 @@ if _MISSING:
 
 from pyspark.sql import SparkSession  # noqa: E402
 
-from standard_ingest import loader  # noqa: E402
+from standard_ingest import loader, readers  # noqa: E402
 from standard_ingest.contract import DatasetSpec, load, to_spec  # noqa: E402
 
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "contracts" / "sales" / "crm_customers.odcs.yaml"
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "datasets" / "sales" / "crm_customers" / "contract.odcs.yaml"
 HEADER = "customer_id,email,signup_date,lifetime_value"
 GOOD = [HEADER, "C-1,a@example.com,2026-01-02,10.50", "C-2,b@example.com,,", "C-3,c@example.com,2026-03-04,0"]
 
@@ -73,7 +73,7 @@ def land(spec, name, lines):
 
 
 def checked(spark, spec, path):
-    df, extras = loader.conform(spec, loader.read_raw(spark, spec, path))
+    df, extras = loader.conform(spec, readers.read(spark, spec, path))
     return loader.check(spec, df), df, extras
 
 
@@ -168,3 +168,28 @@ def test_load_dataset_outcomes(spark, spec, monkeypatch):
     assert os.listdir(spec.outcome_dir("archive", "2026-01-01")) == ["1_good.csv"]
     rej = sorted(os.listdir(spec.outcome_dir("rejected", "2026-01-01")))
     assert rej == ["2_bad.csv", "2_bad.csv.reason.txt", "3_garbage.csv", "3_garbage.csv.reason.txt"]
+
+
+def test_json_reader_reads_values_as_strings(spark, spec, monkeypatch):
+    js = DatasetSpec(**{**spec.__dict__, "file_format": "json", "file_options": {}})
+    good = land(js, "good.json", ['{"customer_id": "C-1", "email": "a@example.com", "lifetime_value": 10.5}'])
+    rows, df, _ = checked(spark, js, good)
+    assert rows == 1 and str(df.collect()[0]["lifetime_value"]) == "10.50"
+    bad = land(js, "bad.json", ['{"customer_id": "C-1", "email": "a@example.com", "signup_date": "soon"}'])
+    with pytest.raises(loader.Rejected, match="1 values in signup_date are not date"):
+        checked(spark, js, bad)
+
+
+def test_pipeline_run_job_raises_on_reject(spark, spec, monkeypatch, tmp_path):
+    from standard_ingest import pipeline
+
+    monkeypatch.setattr(loader, "ensure_table", lambda *a: None)
+    monkeypatch.setattr(loader, "write", lambda *a: None)
+    monkeypatch.setattr(loader, "log", lambda *a: None)
+    land(spec, "good.csv", GOOD)
+    time.sleep(0.01)
+    land(spec, "bad.csv", [HEADER, "C-1,,,"])
+    with pytest.raises(RuntimeError, match="1 file\\(s\\) rejected"):
+        pipeline.run_job(["--contract", str(FIXTURE), "--env", "dev", "--src", str(tmp_path)])
+    land(spec, "good2.csv", GOOD)
+    pipeline.run_job(["--contract", str(FIXTURE), "--env", "dev", "--src", str(tmp_path)])  # no reject: no raise

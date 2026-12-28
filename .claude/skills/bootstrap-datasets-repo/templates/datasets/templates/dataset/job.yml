@@ -1,0 +1,47 @@
+# Loader job for the standard dataset {{domain}}.{{table}} (docs/dataset-standard.md, section 6).
+# Written once by the accelerator's deploy-data-contract from templates/dataset/job.yml;
+# databricks.yml includes every datasets/*/*/job.yml.
+#
+# A file landing in this dataset's landing folder starts a run, which runs pipeline.py on
+# contract.odcs.yaml (both next to this file) and loads every waiting file, one at a time. On the
+# shared targets it runs as the CI service principal (databricks.yml run_as).
+#   - No pause_status: development mode (`personal`) pauses only triggers that leave it unset, so
+#     a personal copy never races the shared job for files; the shared targets run unpaused.
+#   - No retries, and serverless auto-optimization off: a retry after files moved would report a
+#     clean run and hide the rejects, and a load is not safe to repeat halfway.
+resources:
+  jobs:
+    standard_{{domain}}_{{table}}_loader:
+      name: standard_{{domain}}_{{table}}_loader
+      description: Loads files landed in /Volumes/${var.env}_{{domain}}/landing/files/{{source}}/{{dataset}}/ into ${var.env}_{{domain}}.standard.{{table}}, as datasets/{{domain}}/{{table}}/contract.odcs.yaml says.
+      max_concurrent_runs: 1
+      queue:
+        enabled: true
+      trigger:
+        file_arrival:
+          url: /Volumes/${var.env}_{{domain}}/landing/files/{{source}}/{{dataset}}/
+          min_time_between_triggers_seconds: 60
+      tasks:
+        - task_key: load
+          environment_key: default
+          max_retries: 0
+          disable_auto_optimization: true
+          spark_python_task:
+            python_file: pipeline.py
+            parameters:
+              - --contract
+              - ${workspace.file_path}/datasets/{{domain}}/{{table}}/contract.odcs.yaml
+              - --env
+              - ${var.env}
+              - --src
+              - ${workspace.file_path}/src
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies:
+              - pyyaml>=6
+      tags:
+        domain: "{{domain}}"
+        dataset: "{{table}}"
+        managed_by: standard-datasets

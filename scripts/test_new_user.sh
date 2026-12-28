@@ -90,27 +90,28 @@ echo "== draft-data-contract: fixture CSV -> contract -> the datasets repo's lin
 if bash "$SKILLS/draft-data-contract/draft.sh" profile "$SKILLS/draft-data-contract/fixtures/crm_customers.csv" csv >"$WORK/profile.json" 2>"$WORK/draft.log" &&
   bash "$SKILLS/draft-data-contract/draft.sh" write "$WORK/profile.json" "$SKILLS/draft-data-contract/answers.example.json" >>"$WORK/draft.log" 2>&1 &&
   bash "$SKILLS/draft-data-contract/draft.sh" lint >>"$WORK/draft.log" 2>&1 &&
-  grep -q "PASS  sales/crm_customers.odcs.yaml" "$WORK/draft.log" &&
+  grep -q "PASS  sales/crm_customers$" "$WORK/draft.log" &&
   (cd "$DATASETS" && python3 -m pytest -q -p no:cacheprovider >>"$WORK/draft.log" 2>&1); then
   pass "contract drafted from the fixture passes the ODCS schema, the standard and the repo's tests"
 else
   fail "draft-data-contract"; cat "$WORK/draft.log"
 fi
 
-echo "== deploy-data-contract: the domain's job passes the repo's job guards"
-if bash "$SKILLS/deploy-data-contract/deploy.sh" job sales >"$WORK/job.log" 2>&1 &&
-  grep -q "created  resources/sales.job.yml" "$WORK/job.log" &&
-  bash "$SKILLS/deploy-data-contract/deploy.sh" job sales >>"$WORK/job.log" 2>&1 &&
-  grep -q "kept     resources/sales.job.yml" "$WORK/job.log" &&
-  (cd "$DATASETS" && python3 -m pytest -q -p no:cacheprovider tests/test_resources.py >>"$WORK/job.log" 2>&1) &&
+echo "== deploy-data-contract: the dataset folder passes the repo's guards"
+ds="datasets/sales/crm_customers"
+if bash "$SKILLS/deploy-data-contract/deploy.sh" job sales crm_customers >"$WORK/job.log" 2>&1 &&
+  grep -q "created  $ds/pipeline.py" "$WORK/job.log" && grep -q "created  $ds/job.yml" "$WORK/job.log" &&
+  bash "$SKILLS/deploy-data-contract/deploy.sh" job sales crm_customers >>"$WORK/job.log" 2>&1 &&
+  grep -q "kept     $ds/job.yml" "$WORK/job.log" &&
+  (cd "$DATASETS" && python3 -m pytest -q -p no:cacheprovider tests/test_datasets.py >>"$WORK/job.log" 2>&1) &&
+  (cd "$DATASETS" && python3 scripts/check_contracts.py >>"$WORK/job.log" 2>&1) &&
   (cd "$DATASETS" && bash scripts/smoke.sh dev >>"$WORK/job.log" 2>&1) &&
   grep -q "no smoke fixtures" "$WORK/job.log"; then
-  pass "job generated once, kept on re-run; job guards $(grep -oE '[0-9]+ passed' "$WORK/job.log" | tail -1); smoke with no fixtures is a no-op"
+  pass "pipeline.py + job.yml generated once, kept on re-run; folder guards $(grep -oE '[0-9]+ passed' "$WORK/job.log" | tail -1); smoke with no fixtures is a no-op"
 else
   fail "deploy-data-contract job"; cat "$WORK/job.log"
 fi
-rm -f "$DATASETS/resources/sales.job.yml"
-rm -rf "$DATASETS/contracts/sales"
+rm -rf "$DATASETS/datasets/sales"
 find "$DATASETS" -name __pycache__ -type d -prune -exec rm -rf {} +
 
 echo "== template drift against the new repos"

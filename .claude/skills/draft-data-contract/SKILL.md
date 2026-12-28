@@ -12,8 +12,8 @@ metadata:
 
 ## Goal
 
-A landed file becomes `contracts/<domain>/<source>_<dataset>.odcs.yaml` in the standard-datasets
-repo, as a pull request: an ODCS v3.2.0 contract with every field
+A landed file becomes `datasets/<domain>/<source>_<dataset>/contract.odcs.yaml` in the
+standard-datasets repo (the dataset's own folder, named after its table), as a pull request: an ODCS v3.2.0 contract with every field
 [`docs/dataset-standard.md`](../../../docs/dataset-standard.md) makes mandatory, checked against
 the published ODCS schema and the standard before it is written. It does not deploy anything,
 create tables or move the file.
@@ -144,7 +144,7 @@ plus the standard) and `bundle validate`. If it fails, fix the contract on the b
 
 ### Files changed
 
-- `<datasets-repo>/contracts/<domain>/<source>_<dataset>.odcs.yaml` — the contract; committed
+- `<datasets-repo>/datasets/<domain>/<source>_<dataset>/contract.odcs.yaml` — the contract; committed
   through the PR.
 - Scratch only, never committed: the downloaded file, `profile.json`, `answers.json`.
 
@@ -158,7 +158,7 @@ plus the standard) and `bundle validate`. If it fails, fix the contract on the b
 ## Verification
 
 - `gh pr checks <n> --repo <datasets repo>` shows `validate` passing.
-- `python3 <datasets-repo>/scripts/check_contracts.py` prints `PASS` for the new contract.
+- `python3 <datasets-repo>/scripts/check_contracts.py` prints `PASS` for the new dataset folder.
 - The contract's `customProperties.landingPath` is the folder the file was fetched from, with
   `${env}` in place of the environment.
 
@@ -190,4 +190,4 @@ plus the standard) and `bundle validate`. If it fails, fix the contract on the b
 
 - [`docs/dataset-standard.md`](../../../docs/dataset-standard.md) — mandatory fields, load types.
 - [ODCS v3.2.0](https://bitol-io.github.io/open-data-contract-standard/) — the contract format.
-- `deploy-data-contract` — next: the domain's job and the first load.
+- `deploy-data-contract` — next: the dataset's `pipeline.py` and `job.yml`, and the first load.
