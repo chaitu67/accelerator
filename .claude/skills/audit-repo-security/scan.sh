@@ -11,6 +11,18 @@
 # `checkov` on PATH, or insufficient token scope for a given `gh api` call.
 set -uo pipefail
 
+# gh/aws calls below authenticate from accelerator/.env when it loads (docs/auth-standard.md);
+# without it the scan still runs on whatever credentials are ambient, since it is repo-agnostic.
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
+# shellcheck source=../../../scripts/lib/auth.sh
+. "$ACCELERATOR_ROOT/scripts/lib/auth.sh"
+if load_env 2>/dev/null; then
+  AUTH_SOURCE="accelerator/.env"
+else
+  AUTH_SOURCE="ambient credentials (accelerator/.env not loaded)"
+fi
+
 TARGET_REPO="${1:-.}"
 cd "$TARGET_REPO" 2>/dev/null || { echo "Error: cannot cd into '$TARGET_REPO'." >&2; exit 1; }
 TARGET_REPO="$(pwd)"
@@ -26,6 +38,7 @@ REMOTE_URL="$(git remote get-url origin 2>/dev/null || echo "")"
 echo "remote: ${REMOTE_URL:-<none>}"
 SLUG="$(echo "$REMOTE_URL" | sed -E 's#.*[:/]([^/]+/[^/]+)(\.git)?$#\1#; s/\.git$//')"
 echo "gh slug guess: ${SLUG:-<could not parse>}"
+echo "scanner auth: $AUTH_SOURCE"
 echo
 
 HAVE_GH=0
@@ -50,6 +63,21 @@ echo "== HARDCODED SECRETS (tracked files) =="
 git grep -nIE "AKIA[0-9A-Z]{16}|-----BEGIN [A-Z]+ PRIVATE KEY|(secret|token|password|apikey|api_key)[\"' ]*[:=][\"' ]*[A-Za-z0-9/+=_-]{16,}" -- . ':!*.lock' 2>/dev/null \
   | grep -viE "variable|description|^\s*#" \
   | head -50 || echo "(none found)"
+echo
+
+echo "== LOCAL CREDENTIAL FILES (.env) =="
+TRACKED_ENV="$(git ls-files 2>/dev/null | grep -E '(^|/)\.env(\.[^/]*)?$' | grep -vE '\.env\.(example|sample|template)$' || true)"
+if [ -n "$TRACKED_ENV" ]; then
+  echo "tracked env files (must never be committed):"
+  echo "$TRACKED_ENV"
+else
+  echo "tracked env files: none"
+fi
+if git check-ignore -q .env 2>/dev/null; then echo ".env gitignored: yes"; else echo ".env gitignored: NO"; fi
+if [ -f .env.example ]; then echo ".env.example: present"; else echo ".env.example: absent"; fi
+if [ -f .env ]; then
+  echo ".env present locally, mode $(stat -f %Lp .env 2>/dev/null || stat -c %a .env 2>/dev/null)"
+fi
 echo
 
 echo "== GITHUB ACTIONS WORKFLOWS =="

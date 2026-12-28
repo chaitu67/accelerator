@@ -142,6 +142,8 @@ These go in the relevant skill's `### Always` / `### Never` whenever its `risk` 
 - [ ] writes-infra/destructive skills carry the section 4 rules
 - [ ] Shared gotchas linked, not copied
 - [ ] Every script in References says execute or read
+- [ ] Scripts that call aws/databricks/gh source scripts/lib/auth.sh; no credential files, hardcoded
+      profiles or login commands (docs/auth-standard.md; enforced by lint_skills.py)
 - [ ] 3+ test prompts run and recorded in the PR
 ```
 

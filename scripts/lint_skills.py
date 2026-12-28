@@ -210,6 +210,74 @@ def check_location(path, fields, metadata):
     return errs
 
 
+# ---------------------------------------------------------------- auth rules (docs/auth-standard.md)
+# Skills whose scripts own a tool's config or only install tools; every other skill script
+# authenticates through scripts/lib/auth.sh (which loads accelerator/.env).
+AUTH_EXEMPT = {"manage-auth", "setup-local-env"}
+AUTH_LIB_RE = re.compile(r"scripts/lib/(auth|env)\.sh")
+# A CLI in command position: line start, after ; && || | ( $( or a shell keyword.
+CLI_CMD_RE = re.compile(r"(?:^|[;&|(]|\$\(|\b(?:if|then|else|do|!|while|until|time|exec)\s)\s*(aws|databricks|gh)\s+[a-z]")
+AUTH_RULES = [
+    (re.compile(r"(?:\$HOME|\$\{HOME\}|~)/\.(?:databrickscfg|aws/(?:credentials|config))"),
+     "reads a credential file directly; use scripts/lib/auth.sh"),
+    (re.compile(r"(?:--profile|\s-p)\s+[\"']?(?:[A-Z][A-Z0-9_-]*|default)(?:[\"'\s;)]|$)"),
+     "hardcodes a profile name; use the .env profile (e.g. \"$DATABRICKS_WORKSPACE_PROFILE\")"),
+    (re.compile(r"\bAWS_PROFILE=[\"']?[A-Za-z]"),
+     "hardcodes AWS_PROFILE; it comes from .env"),
+    (re.compile(r"\b(?:grep|sed|awk)\b[^|]*\b(?:aws_profile|databricks_profile|databricks_account_profile)\b"),
+     "reads an auth profile from tfvars; profiles come from .env"),
+    (re.compile(r"\b(?:gh auth (?:login|status)|databricks auth login|aws sso login|aws configure)\b"),
+     "runs a login/auth command itself; use auth_ensure (scripts/lib/auth.sh)"),
+]
+
+
+HEREDOC_RE = re.compile(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")
+
+
+def _code_lines(text):
+    """Script lines that run: not comments, not echo/printf text, not heredoc bodies (generated
+    files or printed help)."""
+    terminator = None
+    for n, line in enumerate(text.splitlines(), 1):
+        stripped = line.strip()
+        if terminator:
+            if stripped == terminator:
+                terminator = None
+            continue
+        m = HEREDOC_RE.search(line)
+        if m and not stripped.startswith("#"):
+            terminator = m.group(1)
+        if not stripped or stripped.startswith("#"):
+            continue
+        if re.match(r"^(?:echo|printf)\b", stripped):
+            continue
+        yield n, line
+
+
+def check_auth_scripts(path):
+    """Every shell script of the skill (top level and providers/) follows the auth standard."""
+    try:
+        rel = path.relative_to(SKILLS_DIR)
+    except ValueError:
+        return []
+    if len(rel.parts) != 2 or rel.parts[0] in AUTH_EXEMPT:
+        return []
+    errs = []
+    for script in sorted(list(path.parent.glob("*.sh")) + list(path.parent.glob("providers/*.sh"))):
+        text = script.read_text(encoding="utf-8")
+        name = script.relative_to(path.parent)
+        uses_cli = False
+        for n, line in _code_lines(text):
+            for rule, msg in AUTH_RULES:
+                if rule.search(line):
+                    errs.append(f"auth: {name}:{n} {msg}")
+            if CLI_CMD_RE.search(line):
+                uses_cli = True
+        if uses_cli and not AUTH_LIB_RE.search(text):
+            errs.append(f"auth: {name} calls aws/databricks/gh but never sources scripts/lib/auth.sh")
+    return errs
+
+
 def lint(path):
     lines = path.read_text(encoding="utf-8").splitlines()
     fields, metadata, start, errs = parse_frontmatter(lines)
@@ -224,6 +292,7 @@ def lint(path):
         errs.append(f"body: {len(body)} lines > {BODY_MAX_LINES}")
     errs += check_structure(body)
     errs += check_links(path, body)
+    errs += check_auth_scripts(path)
     return errs, warns
 
 
