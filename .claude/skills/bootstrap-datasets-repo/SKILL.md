@@ -171,7 +171,8 @@ python3 scripts/check_template_drift.py
 - The new repo: `databricks.yml`, `pyproject.toml`, `src/`, `scripts/`, `tests/`,
   `.github/workflows/{validate,deploy}.yml`, `.github/CODEOWNERS`, `datasets/` (one folder per
   dataset, empty at first), `templates/dataset/`, `docs/`, `tool-versions`,
-  `requirements-dev.txt`; committed.
+  `requirements-dev.txt`, and the dev container (`.devcontainer/`, `Makefile`, written by
+  `scaffold-devcontainer`'s scaffold step); committed.
 - `<infra-repo>/infrastructure/serverless_workspaces.auto.tfvars` — `user_service_principals`
   entry; committed through a PR.
 

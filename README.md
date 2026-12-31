@@ -42,6 +42,7 @@ The accelerator's own toolchain, the Terraform project, and CI/CD. Runs once per
 | [bootstrap-infra-repo](.claude/skills/bootstrap-infra-repo/SKILL.md) | bootstrap | writes-infra | `setup-local-env`, `manage-auth` |
 | [configure-github-repo](.claude/skills/configure-github-repo/SKILL.md) | bootstrap | writes-infra | `manage-auth` |
 | [create-cicd-workflows](.claude/skills/create-cicd-workflows/SKILL.md) | bootstrap | writes-code | `setup-remote-backend`, `configure-github-oidc` |
+| [scaffold-devcontainer](.claude/skills/scaffold-devcontainer/SKILL.md) | capability | writes-code | `bootstrap-datasets-repo` |
 
 ### Platform
 

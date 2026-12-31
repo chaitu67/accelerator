@@ -85,6 +85,11 @@ if bash "$SKILLS/bootstrap-datasets-repo/bootstrap.sh" populate --no-test >"$WOR
 else
   fail "second datasets populate"; cat "$WORK/ds2.log"
 fi
+for f in .devcontainer/devcontainer.json .devcontainer/Dockerfile .devcontainer/install-tools.sh \
+  .devcontainer/databricks-login.sh Makefile; do
+  [ -f "$DATASETS/$f" ] || missing_dc="${missing_dc:-} $f"
+done
+if [ -z "${missing_dc:-}" ]; then pass "datasets dev container scaffolded"; else fail "dev container files missing:$missing_dc"; fi
 
 echo "== draft-data-contract: fixture CSV -> contract -> the datasets repo's lint and tests"
 if bash "$SKILLS/draft-data-contract/draft.sh" profile "$SKILLS/draft-data-contract/fixtures/crm_customers.csv" csv >"$WORK/profile.json" 2>"$WORK/draft.log" &&

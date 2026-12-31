@@ -49,5 +49,21 @@ databricks bundle deploy -t personal   # your own copy: names prefixed, triggers
 changing a dependency in `pyproject.toml`, regenerate it under the pinned Python with pip-tools:
 `pip-compile --generate-hashes --strip-extras --no-emit-index-url --extra dev --extra spark -o requirements-dev.txt pyproject.toml`.
 
+### Dev container
+
+`.devcontainer/` is a Linux (Ubuntu 24.04) image with the Python, Java and Databricks CLI from
+`tool-versions` and the packages from `requirements-dev.txt`, so local runs match CI, Spark tests
+included. It needs a container runtime (on macOS: `brew install colima docker docker-buildx
+devcontainer`, then `colima start --cpu 4 --memory 6`). Open the folder in VS Code and choose
+"Reopen in Container", or:
+
+```bash
+devcontainer up --workspace-folder .
+devcontainer exec --workspace-folder . make check     # make help lists the rest
+devcontainer exec --workspace-folder . make login HOST=https://<workspace-host>   # once, optional
+```
+
+The login is kept in a Docker volume across rebuilds; `make check` needs none.
+
 `dev` and `prod` deploy only from CI, as the CI service principal (its home folder holds the
 bundle and its jobs run as it), so there is one shared copy per workspace.

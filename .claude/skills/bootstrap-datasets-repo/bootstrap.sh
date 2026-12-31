@@ -89,6 +89,9 @@ cmd_populate() {
   copy_absent "$ACCELERATOR_ROOT/docs/naming-conventions.md" "$DATASETS_REPO/docs/naming-conventions.md"
   copy_absent "$ACCELERATOR_ROOT/tool-versions" "$DATASETS_REPO/tool-versions"
 
+  # Local dev container + Makefile (scaffold-devcontainer owns the templates).
+  bash "$ACCELERATOR_ROOT/.claude/skills/scaffold-devcontainer/scaffold.sh" datasets | sed 1d
+
   echo "== CODEOWNERS"
   if [ -e "$DATASETS_REPO/.github/CODEOWNERS" ]; then
     echo "  kept     .github/CODEOWNERS"

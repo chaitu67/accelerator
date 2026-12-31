@@ -97,6 +97,14 @@ skills:
     required_by: []
     path: .claude/skills/create-cicd-workflows/SKILL.md
     description: "Scaffolds the GitHub Actions pipeline for the infra repo's Terraform: a plan workflow on pull requests that posts the plan for review, and an apply workflow on merge to main behind a required-reviewer approval gate. Use when the CI/CD audit reports workflow files missing, or the user asks to create the pipeline files. Not for submitting a change through the pipeline (use open-terraform-pr)."
+  - name: scaffold-devcontainer
+    layer: foundation
+    kind: capability
+    risk: writes-code
+    requires: [bootstrap-datasets-repo]
+    required_by: []
+    path: .claude/skills/scaffold-devcontainer/SKILL.md
+    description: "Adds a pinned Linux dev container and a Makefile of CI's checks to the standard-datasets repo, then builds it and proves every test, local Spark included, runs in it. Use when the user asks for a dev container, a reproducible local environment, or to run the datasets tests locally the way CI does. Not for the accelerator's own laptop toolchain (use setup-local-env)."
   - name: create-serverless-workspace
     layer: platform
     kind: capability
@@ -246,7 +254,7 @@ skills:
     kind: bootstrap
     risk: writes-infra
     requires: [setup-local-env, manage-auth, bootstrap-infra-repo, setup-landing-zone, configure-github-oidc, configure-github-repo, open-terraform-pr]
-    required_by: [deploy-data-contract, draft-data-contract, onboard-dataset]
+    required_by: [deploy-data-contract, draft-data-contract, onboard-dataset, scaffold-devcontainer]
     path: .claude/skills/bootstrap-datasets-repo/SKILL.md
     description: "Creates the standard-datasets repo with its Asset Bundle, generic contract-driven loader, tests and CI, and gives its CI a least-privilege Databricks identity. Use when a user wants to start onboarding standard datasets and has no standard-datasets repo yet, or asks to create or bootstrap it. Not for writing contracts (use draft-data-contract) or the infra repo (use bootstrap-infra-repo)."
   - name: draft-data-contract
