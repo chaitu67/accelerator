@@ -108,3 +108,18 @@ Rules 1 and the login rule are enforced by `scripts/lint_skills.py` on every ski
    Claude writes non-secret keys with `auth.sh set`, which refuses secrets.
 4. Secrets never pass through chat. The user types them into `.env` in their own editor.
 5. CI keeps OIDC. Nothing in `.github/workflows` reads `.env`.
+
+## 6. Dev containers
+
+A target repo's dev container (`scaffold-devcontainer`) is a separate machine with its own
+login, never a window onto the laptop's:
+
+- Nothing from the host's credential files is mounted: no `~/.databrickscfg`, `~/.aws`, keychain
+  or `accelerator/.env`. `make check` needs no credentials at all.
+- `make login HOST=...` runs `databricks auth login` inside the container
+  (`.devcontainer/databricks-login.sh`, the container's own adapter). The browser step happens on
+  the host; the OAuth callback reaches the container through host port 8020. The token cache
+  lives in the `dbx-dev-databricks` Docker volume (`DATABRICKS_CONFIG_FILE` points there), so it
+  survives rebuilds and never lands in the repo.
+- Rules 2 to 4 hold unchanged: no secret is written to the repo or a log, and none passes through
+  chat. GitHub stays on the host: pull requests are opened from there, not from a container.

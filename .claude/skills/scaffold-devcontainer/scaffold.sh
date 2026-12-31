@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Local dev containers for the repos the accelerator works on (templates/<repo kind>/).
+#
+#   scaffold.sh datasets
+#       Offline and idempotent. Write .devcontainer/ and the Makefile into the resolved
+#       standard-datasets repo. Never overwrites an existing file.
+#   scaffold.sh verify datasets
+#       Build and start the container (Docker-compatible runtime + Dev Containers CLI), then
+#       run `make doctor` and `make check` in it. Fails if a pinned tool drifted, a test failed,
+#       or any test was skipped (the local Spark tests must run).
+set -euo pipefail
+
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ACCELERATOR_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
+# Repo locations: scripts/lib/repos.sh (DATASETS_REPO_DIR / DATASETS_REPO_URL in .env).
+# shellcheck source=../../../scripts/lib/repos.sh
+. "$ACCELERATOR_ROOT/scripts/lib/repos.sh"
+
+die() { echo "Error: $*" >&2; exit 1; }
+
+copy_absent() {
+  local src="$1" dst="$2" root="$3"
+  if [ -e "$dst" ]; then
+    echo "  kept     ${dst#"$root"/}"
+  else
+    mkdir -p "$(dirname "$dst")"
+    cp -p "$src" "$dst"
+    echo "  created  ${dst#"$root"/}"
+  fi
+}
+
+scaffold_into() { # template dir, target repo
+  local tpl="$1" repo="$2" f
+  [ -d "$repo/.git" ] || die "$repo is not a git checkout (run its bootstrap or clone skill first)"
+  [ -f "$repo/tool-versions" ] || die "$repo has no tool-versions (bootstrap copies it from the accelerator)"
+  echo "== dev container -> $repo"
+  while IFS= read -r f; do
+    copy_absent "$tpl/$f" "$repo/$f" "$repo"
+  done < <(cd "$tpl" && find . -type f | sed 's|^\./||' | sort)
+  chmod +x "$repo"/.devcontainer/*.sh
+}
+
+cmd_datasets() {
+  datasets_resolve
+  [ -f "$DATASETS_REPO/requirements-dev.txt" ] ||
+    die "$DATASETS_REPO has no requirements-dev.txt (the image installs Python packages only from it)"
+  scaffold_into "$SKILL_DIR/templates/datasets" "$DATASETS_REPO"
+}
+
+cmd_verify() {
+  [ "${1:-}" = "datasets" ] || die "usage: scaffold.sh verify datasets"
+  datasets_resolve
+  command -v devcontainer >/dev/null 2>&1 || die "Dev Containers CLI missing: brew install devcontainer"
+  docker info >/dev/null 2>&1 || die "no container runtime answering: colima start --cpu 4 --memory 6"
+  local log
+  log="$(mktemp)"
+  echo "== build and start (first build pulls the image and pyspark: several minutes)"
+  devcontainer up --workspace-folder "$DATASETS_REPO" >"$log" 2>&1 || { tail -40 "$log"; die "container did not start"; }
+  echo "== make doctor"
+  devcontainer exec --workspace-folder "$DATASETS_REPO" make -s doctor || die "pinned tools drifted (see above)"
+  echo "== make check"
+  devcontainer exec --workspace-folder "$DATASETS_REPO" make -s check 2>&1 | tee "$log"
+  [ "${PIPESTATUS[0]}" -eq 0 ] || die "make check failed"
+  ! grep -qE '[0-9]+ skipped' "$log" || die "tests were skipped; every test, local Spark included, must run"
+  grep -oE '[0-9]+ passed' "$log" | tail -1 | sed 's/^/== OK: /'
+  rm -f "$log"
+}
+
+case "${1:-}" in
+  datasets) shift; cmd_datasets "$@" ;;
+  verify)   shift; cmd_verify "$@" ;;
+  *) die "usage: scaffold.sh datasets | verify datasets" ;;
+esac
