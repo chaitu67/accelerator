@@ -62,7 +62,7 @@ fi
 
 echo "== expected files"
 missing=""
-for f in README.md docs/naming-conventions.md docs/organization/patterns.md \
+for f in README.md docs/naming-conventions.md tool-versions docs/organization/patterns.md \
   docs/organization/01-pattern/pattern-definition.md infrastructure/account.auto.tfvars \
   infrastructure/serverless_workspaces.auto.tfvars infrastructure/pattern01_units.auto.tfvars \
   infrastructure/modules/organization/01-pattern/main.tf infrastructure/scripts/add-pattern01-unit.sh; do

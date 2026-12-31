@@ -151,6 +151,8 @@ and confirm `environment: production` (or the agreed name) on the apply job and
 - Keep `terraform-apply.yml` targeting the `production` GitHub Environment by name unless renamed
   consistently in both places.
 - Keep a `plan -out=tfplan` before `terraform apply` in the same job (plan-before-apply).
+- Take the Terraform version from `<infra-repo>/tool-versions` (`TERRAFORM_VERSION`, loaded into
+  `$GITHUB_ENV` and passed as `terraform_version`); never let `setup-terraform` float to latest.
 - Put non-secret, per-deployment config (names, regions, bucket names, tiers, account IDs) in a
   committed `*.auto.tfvars` or `*.auto.tfvars.json` inside `infrastructure/`; reserve `TF_VAR_*`/
   repo-variable wiring for CI identity plumbing — `databricks_host`, `databricks_auth_type`,

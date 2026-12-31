@@ -13,9 +13,11 @@ metadata:
 ## Goal
 
 One idempotent local environment for the accelerator repo: a Python venv at
-`<accelerator repo root>/.venv` with the project's pip packages, plus the CLI tools this project's
-workflows depend on, installed via Homebrew only if missing. It never installs Homebrew itself,
-never recreates an existing venv, and never touches unrelated Homebrew formulas.
+`<accelerator repo root>/.venv`, on the Python version pinned in `<accelerator>/tool-versions`,
+with the exact packages of the hashed lock `requirements.txt`, plus the CLI tools this project's
+workflows depend on, installed via Homebrew only if missing. It ends with a report comparing each
+tool with its pin (the versions CI uses). It never installs Homebrew itself, never recreates an
+existing venv unless asked, and never touches unrelated Homebrew formulas.
 
 ## When to use
 
@@ -23,7 +25,7 @@ never recreates an existing venv, and never touches unrelated Homebrew formulas.
 
 - The user asks to set up, install, or refresh the local environment/toolchain for accelerator.
 - Before running Python/terraform/aws/databricks/gh commands in this project.
-- After `requirements.txt` or the tool list in `setup.sh` changes (re-run to sync).
+- After `requirements.txt`, `tool-versions`, or the tool list in `setup.sh` changes (re-run to sync).
 
 ### Do not use when
 
@@ -38,7 +40,10 @@ never recreates an existing venv, and never touches unrelated Homebrew formulas.
 
 ### From the repo
 
-- `${CLAUDE_SKILL_DIR}/requirements.txt` — the pip packages to install into the venv.
+- `${CLAUDE_SKILL_DIR}/requirements.in` — the direct pip packages (edit this one).
+- `${CLAUDE_SKILL_DIR}/requirements.txt` — the hashed lock compiled from it; pip installs exactly this.
+- `<accelerator>/tool-versions` — pinned Python, Terraform, Databricks CLI and Java versions,
+  read through `scripts/lib/versions.sh`.
 - `${CLAUDE_SKILL_DIR}/setup.sh` — the CLI tool list (`ensure_brew_tool` lines).
 - The accelerator repo root, which the script resolves itself via `git rev-parse --show-toplevel`,
   so it works regardless of the caller's cwd.
@@ -50,7 +55,7 @@ never recreates an existing venv, and never touches unrelated Homebrew formulas.
 ## Prerequisites
 
 - [ ] Working directory is inside the accelerator git repo.
-- [ ] `python3` is available (macOS ships `python3`, not `python`).
+- [ ] `python3.12` (the `PYTHON_VERSION` pin) is on `PATH`, or Homebrew is, so the script can install `python@3.12`.
 - [ ] Homebrew is installed for the CLI tool step (https://brew.sh); without it the venv is still set up and the script stops before the tools.
 
 ## Workflow
@@ -74,8 +79,14 @@ bash ${CLAUDE_SKILL_DIR}/setup.sh
 
 It manages:
 
-- **Python venv** at `<accelerator repo root>/.venv`, packages from `requirements.txt` in this skill's
-  directory. An existing `.venv` is reused and synced, never deleted or recreated.
+- **Python venv** at `<accelerator repo root>/.venv` on the pinned Python, packages from the
+  hashed lock `requirements.txt` (`pip install --require-hashes`). An existing `.venv` on the
+  pinned Python is reused and synced. One on another Python makes the script stop and print the
+  re-run command with `--recreate-venv`; ask the user before running it (the venv holds only
+  lock packages, so rebuilding loses nothing).
+- **Pinned versions:** a final `[OK]` / `[DRIFT]` / `[MISSING]` line per tool against
+  `tool-versions`. Homebrew cannot pin an arbitrary release, so drift is reported with the
+  upgrade command, not fixed.
 - **CLI tools** via Homebrew: `terraform`, `aws` (awscli), `databricks`, `gh` (GitHub CLI). Installed
   only if missing; existing installs are left alone.
 
@@ -108,7 +119,11 @@ skill reports success, tell the user to check for them in their actual terminal:
 
 #### Growing it
 
-- **New pip package:** add a line to `requirements.txt`, then re-run `setup.sh`.
+- **New pip package:** add a line to `requirements.in`, regenerate the lock with
+  `pip-compile --generate-hashes --strip-extras --no-emit-index-url -o requirements.txt requirements.in`
+  (pip-tools, run under the pinned Python), then re-run `setup.sh`.
+- **Tool version bump:** change `<accelerator>/tool-versions` and the copies in the infra and
+  standard-datasets repos together (`scripts/check_template_drift.py` checks them).
 - **New CLI tool:** add an `ensure_brew_tool <binary> <brew-formula> [tap]` line in `setup.sh`
   next to the existing ones, then re-run it.
 
@@ -116,19 +131,21 @@ skill reports success, tell the user to check for them in their actual terminal:
 
 ### Files changed
 
-- `<accelerator repo root>/.venv` — created if missing, packages synced; gitignored, local only.
+- `<accelerator repo root>/.venv` — created if missing (rebuilt only with `--recreate-venv`), packages synced; gitignored, local only.
+- Homebrew formula `python@3.12` — installed only if `python3.12` was missing.
 - Homebrew formulas `terraform`, `awscli`, `databricks`, `gh` — installed system-wide only if their binaries were missing.
 
 ### Report to the user
 
 - Python version and installed packages (the script prints `pip list --format=freeze`).
+- The pinned-versions report, with any drift and its fix.
 - Each CLI tool: already installed (with path) or newly installed.
 - If Homebrew was missing: that the venv is ready and they must install Homebrew from https://brew.sh, then re-run.
 - The one-time terminal checks from Step 4.
 
 ## Verification
 
-- `<repo_root>/.venv/bin/python --version` prints a Python version.
+- `<repo_root>/.venv/bin/python --version` prints the pinned `PYTHON_VERSION`.
 - `<repo_root>/.venv/bin/pip list --format=freeze` lists every package in `requirements.txt`.
 - `command -v terraform aws databricks gh` prints a path for each (when Homebrew is installed).
 
@@ -145,7 +162,8 @@ skill reports success, tell the user to check for them in their actual terminal:
 ### Never
 
 - Never install Homebrew itself — only tell the user to.
-- Never delete or recreate an existing `.venv` — reuse it and sync packages into it.
+- Never delete or recreate an existing `.venv` without the user's go-ahead; `--recreate-venv` is the only path, and only for a venv on the wrong Python.
+- Never `pip install` a package that is not in the lock; add it to `requirements.in` and recompile.
 - Never run `brew` operations beyond installing the specific formulas listed (no `brew upgrade --all`, no touching unrelated casks/formulas).
 
 ## Known issues
@@ -156,4 +174,6 @@ skill reports success, tell the user to check for them in their actual terminal:
 ## References
 
 - `${CLAUDE_SKILL_DIR}/setup.sh` — execute: idempotent venv + Homebrew CLI tool setup.
-- `${CLAUDE_SKILL_DIR}/requirements.txt` — read (edit to add packages): pip packages for the venv.
+- `${CLAUDE_SKILL_DIR}/requirements.in` — read (edit to add packages): direct pip packages.
+- `${CLAUDE_SKILL_DIR}/requirements.txt` — read: the hashed lock, generated from `requirements.in`.
+- `../../../tool-versions` — read: the pinned tool versions shared with the infra and datasets repos.

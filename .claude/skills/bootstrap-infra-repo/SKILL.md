@@ -47,8 +47,8 @@ validates: every resource module, pattern 01, `docs/naming-conventions.md` and e
 ### From the repo
 
 - `${CLAUDE_SKILL_DIR}/bootstrap.sh` — the three subcommands this skill runs.
-- `docs/naming-conventions.md` and `.claude/skills/build-pattern-module/templates/` — the framework
-  files copied into the new repo.
+- `docs/naming-conventions.md`, `tool-versions` and `.claude/skills/build-pattern-module/templates/`
+  — the framework files copied into the new repo (`tool-versions` pins the Terraform version CI uses).
 - Each resource skill's `implement.sh` and `scaffold-infrastructure/init.sh` — run by `populate`.
 
 ### From upstream skills
@@ -128,6 +128,7 @@ Run the checks under Verification. If one fails, return to the step that produce
 - `<infra repo>/docs/` — `naming-conventions.md`, `organization/patterns.md`,
   `organization/01-pattern/pattern-definition.md` (committed).
 - `<infra repo>/README.md` — a short stub, only if missing.
+- `<infra repo>/tool-versions` — the accelerator's pinned tool versions (committed).
 
 ### Report to the user
 

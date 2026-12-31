@@ -1,0 +1,10 @@
+# Direct Python packages for the accelerator's local environment and its CI new-user job.
+# Edit this file, then regenerate the pinned lock next to it (see setup-local-env SKILL.md):
+#   pip-compile --generate-hashes --strip-extras -o requirements.txt requirements.in
+boto3
+# draft-data-contract: profile landed files, write and check ODCS contracts.
+duckdb
+pyyaml
+jsonschema
+# Tests of the datasets templates in scripts/test_new_user.sh.
+pytest

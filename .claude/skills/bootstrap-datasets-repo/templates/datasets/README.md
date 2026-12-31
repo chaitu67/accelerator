@@ -39,9 +39,15 @@ CI signs in to Databricks with GitHub OIDC (repo variables `DATABRICKS_HOST`,
 ## Local
 
 ```bash
-pip install -e ".[dev]" && python -m pytest -q && python scripts/check_contracts.py
+# Python, Java and the Databricks CLI at the versions in tool-versions (what CI uses).
+pip install --require-hashes -r requirements-dev.txt && pip install --no-deps -e .
+python -m pytest -q && python scripts/check_contracts.py   # Spark tests skip without Java 17
 databricks bundle deploy -t personal   # your own copy: names prefixed, triggers paused
 ```
+
+`requirements-dev.txt` is the hashed lock of `pyproject.toml`'s `dev` and `spark` extras. After
+changing a dependency in `pyproject.toml`, regenerate it under the pinned Python with pip-tools:
+`pip-compile --generate-hashes --strip-extras --no-emit-index-url --extra dev --extra spark -o requirements-dev.txt pyproject.toml`.
 
 `dev` and `prod` deploy only from CI, as the CI service principal (its home folder holds the
 bundle and its jobs run as it), so there is one shared copy per workspace.

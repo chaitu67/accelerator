@@ -44,6 +44,8 @@ gap. It installs, configures and writes nothing itself; authentication gaps are 
 - `<infra-repo>/infrastructure/versions.tf` — the Terraform `required_version` constraint
   (`>= 1.5.0` as scaffolded).
 - `<infra-repo>/infrastructure/terraform.tfvars` — presence only (optional).
+- `accelerator/tool-versions` — the pinned tool versions CI uses, compared through
+  `scripts/lib/versions.sh`.
 - `accelerator/.env` — loaded through `scripts/lib/env.sh`; credentials are checked with
   `manage-auth/auth.sh check aws` and `check databricks`.
 
@@ -81,6 +83,9 @@ anything required is missing. It checks, in order:
 2. **`infrastructure/` Terraform scaffold** exists inside it.
 3. **CLI tools** on `PATH`: `terraform`, `aws`, `databricks` — plus that the installed Terraform
    version satisfies the `required_version` constraint in `versions.tf` (`>= 1.5.0` as scaffolded).
+   **3b.** Each tool against its pin in `tool-versions` (Terraform, Databricks CLI, Python, Java):
+   `[OK]` when it matches, `[WARN]` on drift or absence. Never a failure: a local plan still works,
+   but its result can differ from CI's. Java matters only for the datasets repo's Spark tests.
 4. **`accelerator/.env`** — exists, untracked, mode 600, and loads.
 5. **AWS and Databricks credentials** — `manage-auth`'s `check` passes for each, using the method
    and profiles in `.env`: `aws sts get-caller-identity` (ARN), `databricks current-user me`
@@ -96,6 +101,8 @@ Each `[MISSING]` line names its fix:
 - Repo missing → run `clone-sibling-repos`.
 - Scaffold missing → run `scaffold-infrastructure`.
 - CLI tool missing → run `setup-local-env`.
+- Version drift (check 3b, a `[WARN]`) → tell the user; `setup-local-env` prints the upgrade
+  command. Java → `brew install --cask temurin@17`, only if they run the datasets Spark tests.
 - AWS not authenticated (check 4) → hand off to `manage-auth` immediately
   (`auth.sh login aws`); it gets `aws sts get-caller-identity` passing.
 - Databricks not authenticated (check 5) → hand off to `manage-auth` immediately
