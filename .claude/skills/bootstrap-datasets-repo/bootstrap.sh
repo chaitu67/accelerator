@@ -87,6 +87,7 @@ cmd_populate() {
   echo "== shared standards"
   copy_absent "$ACCELERATOR_ROOT/docs/dataset-standard.md" "$DATASETS_REPO/docs/dataset-standard.md"
   copy_absent "$ACCELERATOR_ROOT/docs/naming-conventions.md" "$DATASETS_REPO/docs/naming-conventions.md"
+  copy_absent "$ACCELERATOR_ROOT/tool-versions" "$DATASETS_REPO/tool-versions"
 
   echo "== CODEOWNERS"
   if [ -e "$DATASETS_REPO/.github/CODEOWNERS" ]; then

@@ -35,10 +35,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 SKILLS = REPO / ".claude/skills"
 # (accelerator path, infra repo path): standards that live here and are copied into the infra repo.
-SHARED = [("docs/naming-conventions.md", "docs/naming-conventions.md")]
+SHARED = [
+    ("docs/naming-conventions.md", "docs/naming-conventions.md"),
+    ("tool-versions", "tool-versions"),
+]
 DATASETS_SHARED = [
     ("docs/dataset-standard.md", "docs/dataset-standard.md"),
     ("docs/naming-conventions.md", "docs/naming-conventions.md"),
+    ("tool-versions", "tool-versions"),
 ]
 CODE_SUFFIXES = (".tf", ".sh", ".tfvars", ".hcl")
 DESC_RE = re.compile(r'^(\s*description\s*=\s*)"(?:[^"\\]|\\.)*"\s*$')

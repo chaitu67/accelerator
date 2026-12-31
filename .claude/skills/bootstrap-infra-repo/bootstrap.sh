@@ -146,6 +146,7 @@ cmd_populate() {
 
   echo "== shared standards"
   copy_absent "$ACCELERATOR_ROOT/docs/naming-conventions.md" "$INFRA_REPO/docs/naming-conventions.md"
+  copy_absent "$ACCELERATOR_ROOT/tool-versions" "$INFRA_REPO/tool-versions"
   if [ ! -e "$INFRA_REPO/README.md" ]; then
     cat >"$INFRA_REPO/README.md" <<'EOF'
 # Databricks infrastructure

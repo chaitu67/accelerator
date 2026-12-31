@@ -47,8 +47,10 @@ no contract and deploys no job; `draft-data-contract` and `deploy-data-contract`
 ### From the repo
 
 - `.claude/skills/bootstrap-datasets-repo/templates/datasets/` — every file the repo starts with.
-- `docs/dataset-standard.md`, `docs/naming-conventions.md` — copied into the repo; the drift
-  check keeps them identical.
+- `docs/dataset-standard.md`, `docs/naming-conventions.md`, `tool-versions` — copied into the
+  repo; the drift check keeps them identical. CI reads the Python, Java and Databricks CLI pins
+  from `tool-versions`, and installs Python packages only from the hashed lock
+  `requirements-dev.txt` (compiled from `pyproject.toml`'s `dev` and `spark` extras).
 - `<infra-repo>/infrastructure/serverless_workspaces.auto.tfvars` — where the CI identity gets
   workspace access.
 
@@ -168,7 +170,8 @@ python3 scripts/check_template_drift.py
 - `accelerator/.env` — `DATASETS_REPO_URL` (not a secret).
 - The new repo: `databricks.yml`, `pyproject.toml`, `src/`, `scripts/`, `tests/`,
   `.github/workflows/{validate,deploy}.yml`, `.github/CODEOWNERS`, `datasets/` (one folder per
-  dataset, empty at first), `templates/dataset/`, `docs/`; committed.
+  dataset, empty at first), `templates/dataset/`, `docs/`, `tool-versions`,
+  `requirements-dev.txt`; committed.
 - `<infra-repo>/infrastructure/serverless_workspaces.auto.tfvars` — `user_service_principals`
   entry; committed through a PR.
 

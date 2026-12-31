@@ -62,6 +62,21 @@ if command -v terraform >/dev/null 2>&1; then
 fi
 
 echo
+echo "== 3b. Pinned versions (accelerator/tool-versions, what CI uses) =="
+# Drift is a warning, not a failure: local plans still work on a newer or older tool, but a
+# local result can differ from CI's. Java matters only for the datasets repo's Spark tests.
+# shellcheck source=../../../scripts/lib/versions.sh
+. "$ACCELERATOR_ROOT/scripts/lib/versions.sh"
+version_report "" | while IFS= read -r line; do
+  msg="$(echo "$line" | sed -E 's/^\[[A-Z]+\] +//')"
+  case "$line" in
+    "[OK]"*) ok "$msg" ;;
+    *java*)  warn "$msg -> brew install --cask temurin@$(pin JAVA_VERSION) (local Spark tests skip without it)" ;;
+    *)       warn "$msg -> run the setup-local-env skill" ;;
+  esac
+done
+
+echo
 echo "== 4. accelerator/.env =="
 # All local auth comes from accelerator/.env (docs/auth-standard.md). Same loader every script uses.
 # shellcheck source=../../../scripts/lib/env.sh

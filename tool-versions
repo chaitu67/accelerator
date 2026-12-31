@@ -1,0 +1,12 @@
+# Pinned tool versions: the single source for local setup, dev containers and CI.
+# KEY=VERSION per line, no spaces or quotes, so shells can source it and CI can append it to
+# $GITHUB_ENV. Python packages are pinned in requirements files, not here.
+#
+# The accelerator owns this file. It is copied verbatim into the infra and standard-datasets
+# repos, and scripts/check_template_drift.py fails when a copy differs. To bump a tool, change
+# it here and in both repos in the same round of PRs. DATABRICKS_CLI_VERSION must also match
+# the version comment on every databricks/setup-cli step; CI fails when they disagree.
+TERRAFORM_VERSION=1.17.3
+DATABRICKS_CLI_VERSION=1.33.0
+PYTHON_VERSION=3.12
+JAVA_VERSION=17

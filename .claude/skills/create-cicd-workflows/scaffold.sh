@@ -60,7 +60,12 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ vars.AWS_REGION }}
 
+      - name: Pinned tool versions
+        run: grep -E '^[A-Z_]+=' "$GITHUB_WORKSPACE/tool-versions" >> "$GITHUB_ENV"
+
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
 
       - name: Terraform fmt (check only)
         run: terraform fmt -check -recursive
@@ -155,7 +160,12 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ vars.AWS_REGION }}
 
+      - name: Pinned tool versions
+        run: grep -E '^[A-Z_]+=' "$GITHUB_WORKSPACE/tool-versions" >> "$GITHUB_ENV"
+
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
 
       - name: Terraform init
         run: terraform init -input=false
