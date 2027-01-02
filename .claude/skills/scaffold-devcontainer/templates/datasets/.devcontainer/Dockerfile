@@ -18,6 +18,7 @@ RUN python3 -m venv /opt/venv \
 
 ENV PATH=/opt/venv/bin:$PATH \
     VIRTUAL_ENV=/opt/venv \
+    DEV_CONTAINER=1 \
     JAVA_HOME=/usr/lib/jvm/pinned-java \
     REQUIRE_SPARK=1 \
     SPARK_LOCAL_IP=127.0.0.1 \

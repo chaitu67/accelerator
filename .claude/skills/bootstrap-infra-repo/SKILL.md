@@ -129,6 +129,8 @@ Run the checks under Verification. If one fails, return to the step that produce
   `organization/01-pattern/pattern-definition.md` (committed).
 - `<infra repo>/README.md` — a short stub, only if missing.
 - `<infra repo>/tool-versions` — the accelerator's pinned tool versions (committed).
+- `<infra repo>/.devcontainer/`, `Makefile`, `requirements-dev.in`, `requirements-dev.txt` — the
+  local dev container, written by `scaffold-devcontainer`'s scaffold step (committed).
 
 ### Report to the user
 

@@ -33,7 +33,11 @@ jobs:
       - name: Registry up to date
         run: python3 scripts/gen_registry.py --check
       - name: Shellcheck skill scripts
-        run: shellcheck -S warning .claude/skills/*/*.sh .claude/skills/*/providers/*.sh scripts/hooks/*.sh scripts/lib/*.sh scripts/*.sh .claude/skills/*/templates/infrastructure/scripts/*.sh .claude/skills/*/templates/datasets/.devcontainer/*.sh
+        run: shellcheck -S warning .claude/skills/*/*.sh .claude/skills/*/providers/*.sh scripts/hooks/*.sh scripts/lib/*.sh scripts/*.sh .claude/skills/*/templates/infrastructure/scripts/*.sh .claude/skills/*/templates/datasets/.devcontainer/*.sh .claude/skills/*/templates/repo/.devcontainer/*.sh
+      - name: Dev container scripts shared by both repos are identical
+        run: |
+          d=.claude/skills/scaffold-devcontainer/templates
+          for f in install-tools.sh databricks-login.sh; do cmp "$d/datasets/.devcontainer/$f" "$d/repo/.devcontainer/$f"; done
       - name: .env.example documents every auth adapter key
         run: bash .claude/skills/manage-auth/auth.sh example-check
 

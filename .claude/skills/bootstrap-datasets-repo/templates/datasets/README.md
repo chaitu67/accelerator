@@ -60,10 +60,12 @@ devcontainer`, then `colima start --cpu 4 --memory 6`). Open the folder in VS Co
 ```bash
 devcontainer up --workspace-folder .
 devcontainer exec --workspace-folder . make check     # make help lists the rest
-devcontainer exec --workspace-folder . make login HOST=https://<workspace-host>   # once, optional
+make login HOST=https://<workspace-host>              # once, optional; on the host, not in the container
 ```
 
-The login is kept in a Docker volume across rebuilds; `make check` needs none.
+`make check` needs no login. `make login` runs on the host: it borrows port 8020 for the browser
+callback only while it runs, and keeps the token in a Docker volume that every repo's dev
+container shares and that survives rebuilds.
 
 `dev` and `prod` deploy only from CI, as the CI service principal (its home folder holds the
 bundle and its jobs run as it), so there is one shared copy per workspace.

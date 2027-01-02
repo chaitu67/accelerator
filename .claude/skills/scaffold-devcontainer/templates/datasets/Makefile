@@ -10,7 +10,7 @@ help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/'
 
 doctor: ## Installed tools against tool-versions
-	@bash .devcontainer/install-tools.sh --check
+	@bash .devcontainer/install-tools.sh --check python java databricks
 
 install: ## The repo itself, editable (its packages come from requirements-dev.txt)
 	$(PYTHON) -m pip install --quiet --no-deps -e .
@@ -24,8 +24,8 @@ test: ## Unit tests, local Spark included
 
 check: lint test ## lint + test: CI's validate job without the bundle step
 
-login: ## Databricks login inside the container: make login HOST=https://<workspace-host>
-	@bash .devcontainer/databricks-login.sh $(HOST)
+login: ## On the host: Databricks login for the container, make login HOST=https://<workspace-host>
+	@bash .devcontainer/databricks-login.sh "$(HOST)" "$(ACCOUNT_ID)" "$(PROFILE)"
 
 bundle-validate: ## Validate the bundle for your personal target (needs make login)
 	databricks bundle validate -t personal

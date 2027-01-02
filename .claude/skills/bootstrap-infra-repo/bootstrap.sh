@@ -147,6 +147,8 @@ cmd_populate() {
   echo "== shared standards"
   copy_absent "$ACCELERATOR_ROOT/docs/naming-conventions.md" "$INFRA_REPO/docs/naming-conventions.md"
   copy_absent "$ACCELERATOR_ROOT/tool-versions" "$INFRA_REPO/tool-versions"
+  # Local dev container, Makefile and Checkov lock (scaffold-devcontainer owns the templates).
+  bash "$ACCELERATOR_ROOT/.claude/skills/scaffold-devcontainer/scaffold.sh" infra | sed 1d
   if [ ! -e "$INFRA_REPO/README.md" ]; then
     cat >"$INFRA_REPO/README.md" <<'EOF'
 # Databricks infrastructure

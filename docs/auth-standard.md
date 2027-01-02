@@ -116,10 +116,16 @@ login, never a window onto the laptop's:
 
 - Nothing from the host's credential files is mounted: no `~/.databrickscfg`, `~/.aws`, keychain
   or `accelerator/.env`. `make check` needs no credentials at all.
-- `make login HOST=...` runs `databricks auth login` inside the container
-  (`.devcontainer/databricks-login.sh`, the container's own adapter). The browser step happens on
-  the host; the OAuth callback reaches the container through host port 8020. The token cache
-  lives in the `dbx-dev-databricks` Docker volume (`DATABRICKS_CONFIG_FILE` points there), so it
-  survives rebuilds and never lands in the repo.
+- Databricks: `make login HOST=...` (or `ACCOUNT_ID=...` for the account console), run on the
+  host, starts a short-lived container from the dev container's image that runs
+  `databricks auth login` (`.devcontainer/databricks-login.sh`, the containers' own adapter). It
+  alone publishes host `127.0.0.1:8020`, the CLI's fixed OAuth callback, and only while it runs,
+  so every dev container can run at once. The token lands in the `dbx-dev-databricks` Docker
+  volume, which every repo's dev container mounts (`DATABRICKS_CONFIG_FILE` points there): one
+  login serves them all and survives rebuilds.
+- AWS (infra container): `make login-aws AWS_PROFILE=...`, run inside the container, signs in to
+  IAM Identity Center by device code (`.devcontainer/aws-login.sh`), so no port is needed. The
+  profile and its token live in the `dbx-dev-aws` volume. Use the same profile name as
+  `AWS_PROFILE` in `.env`.
 - Rules 2 to 4 hold unchanged: no secret is written to the repo or a log, and none passes through
   chat. GitHub stays on the host: pull requests are opened from there, not from a container.

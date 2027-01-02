@@ -1,0 +1,21 @@
+{
+  // Local dev container: Ubuntu 24.04 with the pinned Terraform, Databricks CLI, AWS CLI and
+  // Checkov, so `make check` runs what CI's plan and security-scan workflows check, offline.
+  // Open in VS Code ("Reopen in Container") or: devcontainer up --workspace-folder .
+  "name": "infra",
+  "build": { "dockerfile": "Dockerfile", "context": ".." },
+  "remoteUser": "vscode",
+  "mounts": [
+    // Databricks login (make login, run on the host), shared by every repo's dev container.
+    // No port is published: make login borrows host 8020 only while it runs.
+    "source=dbx-dev-databricks,target=/home/vscode/.databricks,type=volume",
+    // AWS SSO settings and token (make login-aws), kept across rebuilds.
+    "source=dbx-dev-aws,target=/home/vscode/.aws,type=volume",
+    // Terraform working data and provider cache, outside the repo.
+    "source=dbx-dev-terraform,target=/home/vscode/.terraform.d,type=volume"
+  ],
+  "hostRequirements": { "cpus": 2, "memory": "2gb" },
+  "customizations": {
+    "vscode": { "extensions": ["hashicorp.terraform", "redhat.vscode-yaml"] }
+  }
+}
