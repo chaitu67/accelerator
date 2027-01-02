@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Local dev containers for the repos the accelerator works on (templates/<repo kind>/).
+# Local dev containers for the repos the accelerator works on: templates/datasets/ for the
+# standard-datasets repo, templates/repo/ for the infra repo (the infra repo's root, as in every
+# skill's templates/repo/).
 #
-#   scaffold.sh datasets
-#       Offline and idempotent. Write .devcontainer/ and the Makefile into the resolved
-#       standard-datasets repo. Never overwrites an existing file.
-#   scaffold.sh verify datasets
-#       Build and start the container (Docker-compatible runtime + Dev Containers CLI), then
-#       run `make doctor` and `make check` in it. Fails if a pinned tool drifted, a test failed,
-#       or any test was skipped (the local Spark tests must run).
+#   scaffold.sh datasets | infra
+#       Offline and idempotent. Write .devcontainer/ and the Makefile (infra: also the Checkov
+#       lock) into the resolved repo. Never overwrites an existing file.
+#   scaffold.sh verify datasets | infra
+#       Rebuild and recreate the container (Docker-compatible runtime + Dev Containers CLI), then
+#       run `make doctor` and `make check` in it. Fails if a pinned tool drifted or a check
+#       failed; for datasets also if any test was skipped (the local Spark tests must run).
 set -euo pipefail
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -47,27 +49,42 @@ cmd_datasets() {
   scaffold_into "$SKILL_DIR/templates/datasets" "$DATASETS_REPO"
 }
 
+cmd_infra() {
+  infra_resolve
+  scaffold_into "$SKILL_DIR/templates/repo" "$INFRA_REPO"
+}
+
 cmd_verify() {
-  [ "${1:-}" = "datasets" ] || die "usage: scaffold.sh verify datasets"
-  datasets_resolve
+  local repo
+  case "${1:-}" in
+    datasets) datasets_resolve; repo="$DATASETS_REPO" ;;
+    infra)    infra_resolve; repo="$INFRA_REPO" ;;
+    *) die "usage: scaffold.sh verify datasets | infra" ;;
+  esac
   command -v devcontainer >/dev/null 2>&1 || die "Dev Containers CLI missing: brew install devcontainer"
   docker info >/dev/null 2>&1 || die "no container runtime answering: colima start --cpu 4 --memory 6"
   local log
   log="$(mktemp)"
-  echo "== build and start (first build pulls the image and pyspark: several minutes)"
-  devcontainer up --workspace-folder "$DATASETS_REPO" >"$log" 2>&1 || { tail -40 "$log"; die "container did not start"; }
+  echo "== build and start (a first build downloads the tools and packages: several minutes)"
+  # Recreate the container: `up` alone would reuse one built from older templates.
+  devcontainer up --workspace-folder "$repo" --remove-existing-container >"$log" 2>&1 || { tail -40 "$log"; die "container did not start"; }
   echo "== make doctor"
-  devcontainer exec --workspace-folder "$DATASETS_REPO" make -s doctor || die "pinned tools drifted (see above)"
+  devcontainer exec --workspace-folder "$repo" make -s doctor || die "pinned tools drifted (see above)"
   echo "== make check"
-  devcontainer exec --workspace-folder "$DATASETS_REPO" make -s check 2>&1 | tee "$log"
+  devcontainer exec --workspace-folder "$repo" make -s check 2>&1 | tee "$log"
   [ "${PIPESTATUS[0]}" -eq 0 ] || die "make check failed"
-  ! grep -qE '[0-9]+ skipped' "$log" || die "tests were skipped; every test, local Spark included, must run"
-  grep -oE '[0-9]+ passed' "$log" | tail -1 | sed 's/^/== OK: /'
+  if [ "$1" = datasets ]; then
+    ! grep -qE '[0-9]+ skipped' "$log" || die "tests were skipped; every test, local Spark included, must run"
+    grep -oE '[0-9]+ passed' "$log" | tail -1 | sed 's/^/== OK: /'
+  else
+    echo "== OK: fmt, validate and the security gate pass"
+  fi
   rm -f "$log"
 }
 
 case "${1:-}" in
   datasets) shift; cmd_datasets "$@" ;;
+  infra)    shift; cmd_infra "$@" ;;
   verify)   shift; cmd_verify "$@" ;;
-  *) die "usage: scaffold.sh datasets | verify datasets" ;;
+  *) die "usage: scaffold.sh datasets | infra | verify datasets | verify infra" ;;
 esac

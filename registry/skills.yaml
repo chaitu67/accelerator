@@ -78,7 +78,7 @@ skills:
     kind: bootstrap
     risk: writes-infra
     requires: [setup-local-env, manage-auth]
-    required_by: [bootstrap-datasets-repo]
+    required_by: [bootstrap-datasets-repo, scaffold-devcontainer]
     path: .claude/skills/bootstrap-infra-repo/SKILL.md
     description: "Creates a new user's own infra repo on GitHub, records it in accelerator/.env, clones it, and fills it with the Terraform project and framework files so every later skill works against it. Use when a new user has no infra repo yet, or asks to create or bootstrap their infrastructure repo. Not for an infra repo that already exists (use clone-sibling-repos or scaffold-infrastructure)."
   - name: configure-github-repo
@@ -101,10 +101,10 @@ skills:
     layer: foundation
     kind: capability
     risk: writes-code
-    requires: [bootstrap-datasets-repo]
+    requires: [bootstrap-infra-repo, bootstrap-datasets-repo]
     required_by: []
     path: .claude/skills/scaffold-devcontainer/SKILL.md
-    description: "Adds a pinned Linux dev container and a Makefile of CI's checks to the standard-datasets repo, then builds it and proves every test, local Spark included, runs in it. Use when the user asks for a dev container, a reproducible local environment, or to run the datasets tests locally the way CI does. Not for the accelerator's own laptop toolchain (use setup-local-env)."
+    description: "Adds a pinned Linux dev container and a Makefile of CI's checks to the standard-datasets or infra repo, then builds it and proves CI's checks pass in it. Use when the user asks for a dev container, a reproducible local environment, or to run either repo's tests, Terraform checks or security scan locally the way CI does. Not for the accelerator's own laptop toolchain (use setup-local-env)."
   - name: create-serverless-workspace
     layer: platform
     kind: capability

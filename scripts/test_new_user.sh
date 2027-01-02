@@ -65,7 +65,10 @@ missing=""
 for f in README.md docs/naming-conventions.md tool-versions docs/organization/patterns.md \
   docs/organization/01-pattern/pattern-definition.md infrastructure/account.auto.tfvars \
   infrastructure/serverless_workspaces.auto.tfvars infrastructure/pattern01_units.auto.tfvars \
-  infrastructure/modules/organization/01-pattern/main.tf infrastructure/scripts/add-pattern01-unit.sh; do
+  infrastructure/modules/organization/01-pattern/main.tf infrastructure/scripts/add-pattern01-unit.sh \
+  .devcontainer/devcontainer.json .devcontainer/Dockerfile .devcontainer/install-tools.sh \
+  .devcontainer/databricks-login.sh .devcontainer/aws-login.sh .devcontainer/aws-cli.asc \
+  Makefile requirements-dev.txt; do
   [ -f "$REPO/$f" ] || missing="$missing $f"
 done
 if [ -z "$missing" ]; then pass "framework files present"; else fail "missing:$missing"; fi

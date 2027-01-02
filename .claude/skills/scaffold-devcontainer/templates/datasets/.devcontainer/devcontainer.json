@@ -6,11 +6,10 @@
   "build": { "dockerfile": "Dockerfile", "context": ".." },
   "remoteUser": "vscode",
   "mounts": [
-    // Databricks login (make login), kept across rebuilds and shared with the repo's containers.
+    // Databricks login (make login, run on the host), kept across rebuilds and shared by every
+    // repo's dev container. No port is published: make login borrows host 8020 only while it runs.
     "source=dbx-dev-databricks,target=/home/vscode/.databricks,type=volume"
   ],
-  // OAuth callback for make login: host 8020 -> container 8021 -> socat -> 127.0.0.1:8020.
-  "appPort": ["8020:8021"],
   "postCreateCommand": "make install",
   "hostRequirements": { "cpus": 2, "memory": "4gb" },
   "customizations": {

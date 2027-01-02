@@ -1,0 +1,6 @@
+# Python tools for the infra repo's dev container. The version must equal CHECKOV_VERSION in
+# .github/workflows/security-scan.yml (make doctor checks). Regenerate the hashed lock on Linux
+# with the pinned Python (the image's platform):
+#   docker run --rm -v "$PWD:/w" -w /w python:3.12-slim sh -c "pip install -q pip-tools && \
+#     pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements-dev.txt requirements-dev.in"
+checkov==3.3.15
